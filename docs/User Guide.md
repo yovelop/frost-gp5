@@ -585,6 +585,15 @@ brighter voice with more bass; the three modes are loudness-matched.
 It has its own small state (no workspace), so it can sit in the same
 chain as a delay or reverb.
 
+**KLONOS** (OVERDRIVE, OVERSAMPLED CENTAUR) is a Centaur-style transparent
+boost whose dirt path runs oversampled instead of with ADAA: the drive signal
+is interpolated up to 2x or 3x the sample rate, clipped with the plain clippers
+at the high rate and averaged back down, which softens the top octave of the
+clipped signal. **GAIN** turns the clean boost into overdrive (the clean guitar
+always stays under it), **TREBLE** is the treble of the drive, **OUTPUT** is the
+output level (50 = unity) and **OS** picks the rate: **2X** costs less DSP,
+**3X** is smoother. It has its own small state (no workspace).
+
 **BASSDRV** (OVERDRIVE) is adapted from Airwindows BassDrive: a bass
 overdrive that splits the signal into four bands, drives each on its own
 and sums them into one last soft clip, a little like a SansAmp-style bass
@@ -900,7 +909,7 @@ was. **BASS** voices it for a 4- or 5-string bass: the low end below the
 crossover goes around the effect clean, so the low B and E stay solid and in
 tune, and only the mids and highs are driven, filtered or modulated.
 
-- **Overdrives, distortions and fuzzes** (SCREAM, BLUESY, HORSE, BREAK,
+- **Overdrives, distortions and fuzzes** (SCREAM, BLUESY, HORSE, KLONOS, BREAK,
   OBSESS, MOUSE, PLUS, FACE, BIG PI, YELLOW, MEGA, SAW, BLAST, CLIPPER,
   OCTAVIA, CLEARDRV): the drive works above about 160 to 200 Hz and the clean
   lows are mixed back under it at the effect's LEVEL. The fuzzes and high-gain

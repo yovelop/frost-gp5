@@ -108,6 +108,7 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_BLUESBREAKER:return frost_bluesbreaker_block;case FROST_RAT:return frost_rat_block;
     case FROST_DISTPLUS:return frost_distplus_block;
     case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE9:return frost_ge9_block;case FROST_BASSEQ:return frost_basseq_block;
+    case FROST_KLONOS:return frost_klonos_block;
     case FROST_OCD:return frost_ocd_block;case FROST_MT2:return frost_mt2_block;case FROST_HM2:return frost_hm2_block;
     case FROST_FZ2:return frost_fz2_block;case FROST_TAPE:return frost_tape_block;case FROST_DM2:return frost_dm2_block;
     case FROST_ACOUSTIC:return frost_acoustic_block;case FROST_VINTAGE_FUZZ:return frost_vintage_fuzz_block;

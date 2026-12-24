@@ -15,7 +15,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 FS=48000;F=ct.POINTER(ct.c_float)
 # type: (crossover Hz, output low-pass Hz or 0), as in each model's BASS constants
-DRIVES={9:(160,0),10:(160,0),11:(160,0),12:(160,0),13:(170,0),15:(180,5000),16:(180,5000),43:(200,5000),
+DRIVES={9:(160,0),10:(160,0),11:(160,0),117:(160,0),12:(160,0),13:(170,0),15:(180,5000),16:(180,5000),43:(200,5000),
         56:(200,5000),62:(160,0),63:(200,5000),64:(200,5000),65:(200,5000),76:(200,5000),81:(200,5000),88:(160,0)}
 # modulation: type -> crossover Hz (the models run on the highs above it; the lows pass clean)
 MOD={6:120,21:100,22:120,23:150,24:150,25:130,26:150,41:120,52:120,106:150,107:150}

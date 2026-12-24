@@ -144,6 +144,10 @@ API void ne_render_harmny_chunked(const float *x,float *l,float *r,unsigned n,un
 API void ne_render_basseq_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
 {unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_basseq_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
  for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+/* effects/klonos: the oversampled Centaur, the settled block entry in any chunk size up to 64. */
+API void ne_render_klonos_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_klonos_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
 /* The expression pedal as the DSP's command handler stores it: 0 = none, else 1 + the MIDI value. */
 API void ne_set_expression(unsigned q){frost_expression_q=q;}
 /* effects/hlpf + gain (merged GAIN/BOOST): the settled block entries in 64-sample blocks, as on the pedal. */

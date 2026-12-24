@@ -78,6 +78,7 @@ FROST_WRAP_OVL(klon,drive,frost_klon_sample,frost_drive_reset,FROST_KLON)
 FROST_WRAP_OVL(bluesbreaker,drive,frost_bluesbreaker_sample,frost_drive_reset,FROST_BLUESBREAKER)
 FROST_WRAP_OVL(ocd,drive,frost_ocd_sample,frost_drive_reset,FROST_OCD)
 FROST_WRAP(ds1,drive,frost_ds1_sample,frost_drive_reset)
+FROST_WRAP(klonos,klonos,frost_klonos_sample,frost_klonos_reset)   /* resident: the oversampled Centaur, no overlay */
 FROST_WRAP_OVL(rat,drive,frost_rat_sample,frost_drive_reset,FROST_RAT)
 FROST_WRAP_OVL(distplus,drive,frost_distplus_sample,frost_drive_reset,FROST_DISTPLUS)
 FROST_WRAP_OVL(dd3,dd3,frost_dd3_sample,frost_dd3_reset,FROST_DD3)
@@ -945,6 +946,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_PAD,"PAD",0,FROST_LIB_PAD,0,frost_x_pad,sizeof(FrostPad),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_HARMNY,"HARMNY",0,FROST_LIB_HARMNY,0,frost_x_harmny,sizeof(FrostHarmny),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_BASSEQ,"BASSEQ",0,FROST_LIB_BASSEQ,0,frost_x_basseq,sizeof(FrostBassEq),0),
+    FROST_LIB_ENTRY(FROST_KLONOS,"KLONOS","OVERSAMPLED CENTAUR",FROST_LIB_KLONOS,0,klonos,sizeof(FrostKlonOs),0),
 };
 #undef FROST_EFFECT_ENTRY
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
@@ -1333,6 +1335,7 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned name##_settl
 FROST_SETTLED_LOOP(gate,gate_sample(st,in,p))
 FROST_SETTLED_LOOP(eq,eq_sample(st,in,p))
 FROST_SETTLED_LOOP(ds1,frost_ds1_sample(&st->drive,in,p))
+FROST_SETTLED_LOOP(klonos,frost_klonos_sample(&st->klonos,in,p))
 /* 31h: CE-2 and DELAY settle in LARGE without the indirect table call. */
 FROST_SETTLED_LOOP(ce2,frost_ce2_sample(&st->mod,in,p))
 FROST_SETTLED_LOOP(delay,frost_delay_sample(st->delay,in,p))
@@ -1716,6 +1719,7 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
         case FROST_GATE:return gate_settled(s,x,count,wet);
         case FROST_EQ:return eq_settled(s,x,count,wet);
         case FROST_DS1:return ds1_settled(s,x,count,wet);
+        case FROST_KLONOS:return klonos_settled(s,x,count,wet);
         case FROST_CE2:return ce2_settled(s,x,count,wet);
         case FROST_DELAY:return delay_settled(s,x,count,wet);
         case FROST_NAM:if(frost_nam_block_kernel)return block_settled(s,x,count,wet,frost_nam_block_kernel);break;

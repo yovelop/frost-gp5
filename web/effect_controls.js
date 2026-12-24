@@ -133,6 +133,7 @@ export const CONTROLS = {
   114: { HOLD: 'ON keeps the pad that is sounding; with AUTO off it freezes what you play.', RISE: 'How fast each new pad comes in.', FALL: 'How fast the pad fades when you let it go.', STACK: 'ON layers each new pad on the one still sounding.', AUTO: 'ON makes a new pad from every note you pick, so the pad follows your playing.', SWEEP: 'How far the resonant filter sweeps the pad; 0 is no filter.', SPEED: 'How fast the filter sweeps, from very slow to fast.' },
   115: { KEY: 'The key of the song.', SCALE: 'The scale of the song: major, minor, dorian, mixolydian or major pentatonic.', VOICE: 'Which harmony note plays with yours: a third, fifth or sixth above, an octave up, a third below or an octave down.', TRACK: 'How fast the harmony follows a new note; lower is smoother, higher is tighter.', MIX: '0 is the dry guitar, 50 guitar and harmony, 100 the harmony alone.', LEVEL: 'The output; 50 is unity.' },
   116: { '50': 'The deepest lows: the weight under a low E or B.', '120': 'The low end: punch and boom.', '400': 'The low mids: body, or mud.', '500': 'The growl in the mids.', '800': 'The upper mids that help the bass cut through a band.', '4.5K': 'The attack of fingers and pick, and string noise.', '10K': 'The top: string zing, and hiss.', LEVEL: 'Output level, ±15 dB.' },
+  117: { GAIN: 'Turns the clean boost into overdrive; the clean guitar always stays under it.', TREBLE: 'The treble of the drive: lower for a warmer boost, higher to cut through.', OUTPUT: 'The output; 50 is unity.', OS: 'How the dirt path is oversampled: 2X costs less DSP; 3X is smoother, and the interpolation softens the top octave.' },
 };
 
 export const TIPS = {
@@ -253,6 +254,7 @@ export const TIPS = {
   114: 'Leave AUTO on and play slow single notes: each one becomes a new synth pad under the next.',
   115: 'Set KEY and SCALE to the song, pick 3RD UP and play a single-note melody: the harmony stays in key.',
   116: 'Raise 50 and 120 a little and lower 400 for a deep, clean bass; raise 800 to cut through a band.',
+  117: 'Put it where a transparent boost belongs; keep OS at 2X unless the smoother top of 3X is worth its DSP.',
 };
 
 /** The explanation of one control: the effect's own, else the shared one, else null. */

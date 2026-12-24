@@ -23,7 +23,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      22800, 12000, 19700, 9100, 16900, 13400, 35600, 12200,
      23900, 21300, 14000, 26700, 60000, 15500, 9500, 9900,
      7200, 16200, 39700, 17500, 17100, 19800, 13800, 43700,
-     89500, 28500, 33900, 95800, 24100
+     89500, 28500, 33900, 95800, 24100,
+     50000   /* KLONOS (117): NOT measured; estimated. The dirt path clips at 2x/3x the rate: the
+       * clip work alone is 2-3x the Centaur's (34,600 at type 11), plus the interpolation. Measure
+       * on the pedal before a release; the budget leaves room at 2X. */
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps

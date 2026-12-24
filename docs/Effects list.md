@@ -30,6 +30,7 @@ its own DSP and are not exact reproductions.
 | SCREAM | Screaming Mid OD | DRIVE, TONE, LEVEL, MODEL, INSTR (GTR / BASS) | Ibanez Tube Screamer TS808/TS9 |
 | BLUESY | Bluesy Crunch OD | GAIN, TONE, LEVEL, INSTR (GTR / BASS) | Boss BD-2 Blues Driver |
 | HORSE | Golden Horse OD | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS) | Klon Centaur |
+| KLONOS | Oversampled Centaur: the Centaur's topology with the dirt path at 2x or 3x the sample rate instead of ADAA -- the drive signal is interpolated up, clipped with the plain clippers at the high rate and box-averaged back down; the interpolation softens the top octave. OS picks 2X (less DSP) or 3X (smoother). Mono, its own small state (no workspace) | GAIN, TREBLE, OUTPUT, OS (2X / 3X), INSTR (GTR / BASS) | Klon Centaur |
 | BREAK | British Breakup OD | GAIN, TONE, VOLUME, MODE (OD / BOOST / DIST), INSTR (GTR / BASS) | Marshall Bluesbreaker pedal, Analog Man Duke of Tone |
 | OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK, INSTR (GTR / BASS) | Fulltone OCD |
 | YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL, INSTR (GTR / BASS) | Boss SD-1 Super Overdrive |
@@ -217,10 +218,10 @@ SL-100 preserves very quiet signals through its clipping stages.
 
 ## Common controls
 
-BLUESY, HORSE, BREAK, MOUSE and PLUS use block processing to reduce repeated
-control calculations while retaining their filters and antialiased clipping.
-Their controls and preset format are unchanged. Drive model changes clear
-cached coefficients before processing the new model.
+BLUESY, HORSE, KLONOS, BREAK, MOUSE and PLUS use block processing to reduce repeated
+control calculations while retaining their filters and antialiased clipping (KLONOS
+oversamples its dirt path instead). Their controls and preset format are unchanged.
+Drive model changes clear cached coefficients before processing the new model.
 
 | Control | How to use it |
 |---|---|

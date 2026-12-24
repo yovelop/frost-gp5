@@ -1599,7 +1599,10 @@ export default {
     "The attack of fingers and pick, and string noise.": "El ataque de los dedos y la púa, y el ruido de las cuerdas.",
     "The top: string zing, and hiss.": "Los agudos: el brillo de las cuerdas, y el soplido.",
     "Raise 50 and 120 a little and lower 400 for a deep, clean bass; raise 800 to cut through a band.": "Sube un poco 50 y 120 y baja 400 para un bajo profundo y limpio; sube 800 para cortar en la banda.",
-    "A seven-band graphic EQ for bass with the GEB-7's bands, 50 Hz to 10 kHz, ±15 dB each, plus output level.": "Un ecualizador gráfico de siete bandas para bajo con las bandas del GEB-7, de 50 Hz a 10 kHz, ±15 dB cada una, más el nivel de salida."
+    "A seven-band graphic EQ for bass with the GEB-7's bands, 50 Hz to 10 kHz, ±15 dB each, plus output level.": "Un ecualizador gráfico de siete bandas para bajo con las bandas del GEB-7, de 50 Hz a 10 kHz, ±15 dB cada una, más el nivel de salida.",
+    "Put it where a transparent boost belongs; keep OS at 2X unless the smoother top of 3X is worth its DSP.": "Ponlo donde va un boost transparente; deja OS en 2X salvo que el topo más suave del 3X valga su DSP.",
+    "How the dirt path is oversampled: 2X costs less DSP; 3X is smoother, and the interpolation softens the top octave.": "Cómo se sobremuestrea el camino sucio: 2X consume menos DSP; 3X es más suave, y la interpolación suaviza la octava más alta.",
+    "A Centaur-style transparent boost whose dirt path runs at 2x or 3x the sample rate instead of ADAA: the clippers work on an interpolated signal, softening the top octave.": "Un boost transparente al estilo Centaur cuyo camino sucio corre a 2x o 3x la frecuencia de muestreo en vez de ADAA: los clipers trabajan sobre una señal interpolada, suavizando la octava más alta."
   },
 
   patterns: {

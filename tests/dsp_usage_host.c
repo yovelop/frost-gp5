@@ -37,6 +37,7 @@ API void du_init(uint32_t now){frost_dsp_usage_init(&meter,now);}
 API void du_report(const uint8_t *p,unsigned n,uint32_t now){frost_dsp_usage_report(&meter,p,n,now);}
 API unsigned du_tick(uint32_t now){return frost_dsp_usage_tick(&meter,now);}
 API const char *du_text(void){static char text[12];frost_dsp_usage_text(&meter,text);return text;}
+API unsigned du_backlight(void){return host_backlight;}
 API void du_ui_init(void)
 {
     {unsigned k;for(k=0;k<sizeof(usage_files);++k)usage_files[k]=0xff;}

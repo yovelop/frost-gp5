@@ -43,7 +43,7 @@ static inline const FrostControlEffect *frost_control_find(unsigned type)
 /* Category-then-model picker order. Original generic types stay selectable
  * (listed last in their category) so existing presets/routes keep working. */
 static const unsigned char frost_picker_types[]={
-    FROST_TS,FROST_BD2,FROST_KLON,FROST_BLUESBREAKER,FROST_OCD,FROST_SD1,FROST_TIMMY,FROST_OVERDRIVE,FROST_TREBLE_BOOST,FROST_TAPESAT,FROST_BASSDRV,
+    FROST_TS,FROST_BD2,FROST_KLON,FROST_KLONOS,FROST_BLUESBREAKER,FROST_OCD,FROST_SD1,FROST_TIMMY,FROST_OVERDRIVE,FROST_TREBLE_BOOST,FROST_TAPESAT,FROST_BASSDRV,
     FROST_DS1,FROST_RAT,FROST_DISTPLUS,FROST_MT2,FROST_HM2,FROST_VINTAGE_FUZZ,FROST_MUFF,FROST_FZ2,FROST_CRUSHER,FROST_CLIPPER,FROST_OCTAVIA,FROST_FRACTURE,
     FROST_DD3,FROST_DM2,FROST_DELAY,FROST_TAPE,FROST_PINGPONG,FROST_DUALECHO,FROST_PITCHDLY,FROST_ANTDLY,FROST_GRAIN,
     FROST_RV6,FROST_SPRING,FROST_REVERB,FROST_SHIMMER,FROST_FREEZE,FROST_PAD,FROST_REVERSE,FROST_LOFI,FROST_VERBITY2,FROST_DUCKVERB,FROST_CLEARCOAT,
@@ -52,7 +52,7 @@ static const unsigned char frost_picker_types[]={
     FROST_GAIN,FROST_GATE,FROST_EQ,FROST_IR,FROST_EMPTY,FROST_HLPF,FROST_ACOUSTIC,FROST_LINESEL,FROST_RAINSEL,FROST_SPLIT,
     FROST_DELUXE,FROST_TWIN,FROST_AC30,FROST_JC120,FROST_JCM800,FROST_RECTIFIER,FROST_5150,FROST_SL100,FROST_BASSAMP,FROST_NAM,
     FROST_DROP,FROST_POG,FROST_BASS,FROST_SUBOCT,FROST_FREQOUT,FROST_NASTY,FROST_SYNTH,FROST_WHAMMY,FROST_HARMNY};
-static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,11,23,32,43,72,87,97,107,116};
+static const unsigned char frost_picker_start[FROST_CATEGORIES+1]={0,12,24,33,44,73,88,98,108,117};
 static const char *const frost_category_names[FROST_CATEGORIES]={
     "OVERDRIVE","DISTORTION","DELAY","REVERB","MODULATION","DYNAMICS / EQ","UTILITY / CAB","AMP / CAPTURE","PITCH"};
 /* RGB888 of the generated website catalog: the same colours as the pedal's screen (frost_screen_rgb in
@@ -108,6 +108,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
 #define FROST_IS(a) (name[0]==(a)[0] && name[1]==(a)[1] && name[2]==(a)[2])
     if(FROST_IS("TAI") && name[3]=='L' && !name[4])return "ON: RINGS OUT WHEN OFF";   /* beta.10 */
     if(FROST_IS("INS") && name[3]=='T' && name[4]=='R' && !name[5])return "BASS: LOWS CLEAN, FX ON TOP";   /* INSTR (BASS mode) */
+    if(type==FROST_KLONOS && p==3)return "2X: LESS CPU, SOFT HIGHS";   /* oversampling mode */
     if(type==FROST_RAT && p==1)return "CW BRIGHTER: RAT REVERSED";
     if(type==FROST_RAT && p==3)return "DIRTY: EARLIER, SQUASHED";
     if(type==FROST_BLUESBREAKER && p==3)return "DIST: HARD CLIP AFTER";
