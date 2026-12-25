@@ -44,3 +44,4 @@ jobs:
           name: frost-image
           path: build/frost-*/
           if-no-files-found: error
+# registry refresh 2026-12-25T04:12:45.5061971+03:00
