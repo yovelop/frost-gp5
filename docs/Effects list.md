@@ -30,7 +30,7 @@ its own DSP and are not exact reproductions.
 | SCREAM | Screaming Mid OD | DRIVE, TONE, LEVEL, MODEL, INSTR (GTR / BASS) | Ibanez Tube Screamer TS808/TS9 |
 | BLUESY | Bluesy Crunch OD | GAIN, TONE, LEVEL, INSTR (GTR / BASS) | Boss BD-2 Blues Driver |
 | HORSE | Golden Horse OD | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS) | Klon Centaur |
-| KLONOS | Oversampled Centaur: the Centaur's topology with the dirt path at 2x or 3x the sample rate instead of ADAA -- the drive signal is interpolated up, clipped with the plain clippers at the high rate and box-averaged back down; the interpolation softens the top octave. OS picks 2X (less DSP) or 3X (smoother). Mono, its own small state (no workspace) | GAIN, TREBLE, OUTPUT, OS (2X / 3X), INSTR (GTR / BASS) | Klon Centaur |
+| KLONOS | Oversampled Centaur: the Centaur's topology with the dirt path run above the sample rate. OS picks the anti-aliasing -- 2X/3X interpolate up and box-average down with the plain clippers (2X less DSP, 3X smoother); HB runs a halfband IIR filter pair at 2x (proper image rejection); HB+AA adds ADAA1 to the HB clippers; AA2 keeps the cheap 2x interpolation but clips with ADAA1. Mono, its own small state (no workspace) | GAIN, TREBLE, OUTPUT, OS (2X / 3X / HB / HB+AA / AA2), INSTR (GTR / BASS) | Klon Centaur |
 | BREAK | British Breakup OD | GAIN, TONE, VOLUME, MODE (OD / BOOST / DIST), INSTR (GTR / BASS) | Marshall Bluesbreaker pedal, Analog Man Duke of Tone |
 | OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK, INSTR (GTR / BASS) | Fulltone OCD |
 | YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL, INSTR (GTR / BASS) | Boss SD-1 Super Overdrive |

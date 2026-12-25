@@ -24,9 +24,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      23900, 21300, 14000, 26700, 60000, 15500, 9500, 9900,
      7200, 16200, 39700, 17500, 17100, 19800, 13800, 43700,
      89500, 28500, 33900, 95800, 24100,
-     50000   /* KLONOS (117): NOT measured; estimated. The dirt path clips at 2x/3x the rate: the
-       * clip work alone is 2-3x the Centaur's (34,600 at type 11), plus the interpolation. Measure
-       * on the pedal before a release; the budget leaves room at 2X. */
+     66000   /* KLONOS (117): NOT measured; estimated, the dearest OS mode (HB+AA). The dirt path runs
+       * above the sample rate; the OS modes estimate (cycles/block): 2X 50000, 3X 58000, HB 54000 (a
+       * halfband IIR pair at 2x, proper image rejection), HB+AA 66000 (HB + ADAA1 on the clippers),
+       * AA2 62000 (cheap 2x interpolation + ADAA1). ADAA1 at 2x clips the segment mean twice per sample,
+       * dearer than the plain clippers the 2X/3X/HB modes use. Measure each mode alone on the pedal with
+       * the slot-load meter while playing; the budget leaves room at the dearest. */
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps

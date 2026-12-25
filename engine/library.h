@@ -68,8 +68,8 @@ static const char *const frost_labels_instr[]={"GTR","BASS"};
 #define FROST_LIB_TS(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODEL",1,0,frost_labels_ts),FROST_INSTR(X)
 #define FROST_LIB_BD2(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
 #define FROST_LIB_KLON(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X)
-static const char *const frost_labels_klonos[]={"2X","3X"};   /* KLONOS: oversampling mode of the dirt path */
-#define FROST_LIB_KLONOS(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_SWITCH(X,"OS",1,0,frost_labels_klonos),FROST_INSTR(X)
+static const char *const frost_labels_klonos[]={"2X","3X","HB","HB+AA","AA2"};   /* KLONOS: dirt-path anti-alias (2X/3X interpolate, HB halfband, HB+AA/AA2 add ADAA1) */
+#define FROST_LIB_KLONOS(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_SWITCH(X,"OS",4,0,frost_labels_klonos),FROST_INSTR(X)
 #define FROST_LIB_BLUESBREAKER(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_bb),FROST_INSTR(X)
 #define FROST_LIB_OCD(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"PEAK",1,1,frost_labels_ocd),FROST_INSTR(X)
 #define FROST_LIB_DS1(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)

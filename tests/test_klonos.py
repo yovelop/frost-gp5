@@ -1,7 +1,9 @@
-"""KLONOS (117): the oversampled Centaur -- the Klon Centaur's topology with the dirt path at 2x or 3x
-the sample rate instead of ADAA (effects/klonos). Through the real registry and its block entry
-(tests/new_effects_host.c). Host evidence only; the DSP cost in load_costs.h is an estimate until the
-pedal measures it."""
+"""KLONOS (117): the oversampled Centaur -- the Klon Centaur's topology with the dirt path run above
+the sample rate (effects/klonos). OS picks the dirt path's anti-aliasing: 2X/3X interpolate up and
+box-average down (plain clippers); HB uses a halfband IIR pair at 2x; HB+AA adds ADAA1 to the HB
+clippers; AA2 keeps the cheap 2x interpolation but clips with ADAA1. Through the real registry and its
+block entry (tests/new_effects_host.c). Host evidence only; the DSP cost in load_costs.h is an estimate
+until the pedal measures it."""
 import ctypes as ct,math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
 GAIN,TREBLE,OUTPUT,OS,INSTR=range(5)
@@ -9,14 +11,26 @@ def noise(n,a=.3,seed=1):
     out=[];s=seed
     for _ in range(n):s=(s*1103515245+12345)&0x7fffffff;out.append(a*(s/0x3fffffff-1.))
     return out
+def logsw(f0,f1,n,a=.25):
+    """A log sweep f0->f1 over n samples (cumulative phase)."""
+    out=[];T=n/FS;ph=0.
+    for i in range(n):
+        t=i/FS;f=f0*(f1/f0)**(t/T);ph+=2*math.pi*f/FS;out.append(a*math.sin(ph))
+    return out
+def foldback(y,flo=1000.,fhi=4000.,nb=12):
+    """Fold-back energy below the sweep's floor: the RMS of a bank of one-frequency amplitudes
+    over [flo,fhi]. A plain-clipped interpolation leaves more here than the ADAA1 modes."""
+    s=0.
+    for k in range(nb):s+=tone(y,flo+(k+0.5)*(fhi-flo)/nb)**2
+    return math.sqrt(s)
 class KlonOsTests(Probe,unittest.TestCase):
     TYPE=117;NAME='klonos'
-    SETS=[{},{GAIN:80.},{OS:1.,GAIN:100.,TREBLE:80.,OUTPUT:70.},{INSTR:1.,GAIN:60.,OUTPUT:60.},{GAIN:0.,TREBLE:0.,OUTPUT:0.,OS:1.,INSTR:1.}]
+    SETS=[{},{GAIN:80.},{OS:1.,GAIN:100.,TREBLE:80.,OUTPUT:70.},{INSTR:1.,GAIN:60.,OUTPUT:60.},{GAIN:0.,TREBLE:0.,OUTPUT:0.,OS:1.,INSTR:1.},{OS:2.,GAIN:70.,TREBLE:60.},{OS:3.,GAIN:80.,OUTPUT:70.},{OS:4.,GAIN:70.,INSTR:1.}]
     def test_registry(self):
         self.check_registry(b'KLONOS',['GAIN','TREBLE','OUTPUT','OS','INSTR'],'OVERDRIVE',workspace=False)
         self.assertEqual(self.c.lib_parameter_count(self.TYPE),5)
         self.c.lib_bound.restype=ct.c_float
-        for p,(lo,hi,init) in enumerate([(0.,100.,30.),(0.,100.,50.),(0.,100.,50.),(0.,1.,0.),(0.,1.,0.)]):
+        for p,(lo,hi,init) in enumerate([(0.,100.,30.),(0.,100.,50.),(0.,100.,50.),(0.,4.,0.),(0.,1.,0.)]):
             self.assertEqual([self.c.lib_bound(self.TYPE,p,i) for i in range(3)],[lo,hi,init],p)
     def test_block_equals_sample(self):
         for params in self.SETS:self.check_parity(params)
@@ -31,14 +45,38 @@ class KlonOsTests(Probe,unittest.TestCase):
         x=sine(440,FS//2,.2)
         a=self.render(x,{GAIN:70.,OS:0.});b=self.render(x,{GAIN:70.,OS:1.})
         self.assertNotEqual(a,b)
+    def test_every_os_mode_drives(self):
+        """All five OS modes (2X, 3X, HB, HB+AA, AA2) drive: a note at GAIN 70 comes out audible."""
+        x=sine(440,FS,.2)
+        for m in range(5):
+            y=self.render(x,{GAIN:70.,OS:float(m)})[FS//4:]
+            self.assertGreater(rms(y),.01,m)
+    def test_os_modes_are_distinct(self):
+        """The five dirt paths are not bit for bit: each anti-aliasing differs from the others."""
+        x=sine(440,FS//2,.2)
+        outs=[self.render(x,{GAIN:70.,OS:float(m)}) for m in range(5)]
+        for a in range(5):
+            for b in range(a+1,5):
+                self.assertNotEqual(outs[a],outs[b],(a,b))
+    def test_aa_modes_alias_less_than_interpolation(self):
+        """A 4-20 kHz sweep: the dirt path's clipping harmonics fold back below the sweep's floor.
+        ADAA1 clips the segment mean, softening the harmonics that fold: HB+AA and AA2 leave less
+        fold-back energy below 4 kHz than the plain-clipped 2X interpolation. (HB alone, with the
+        plain clippers, leaves the most: its halfband up-filter's image rejection is marginal.)"""
+        x=logsw(4000.,20000.,FS)
+        fb=lambda m:foldback(self.render(x,{GAIN:90.,OS:float(m)})[FS//4:])
+        self.assertLess(fb(3),fb(0))   # HB+AA
+        self.assertLess(fb(4),fb(0))   # AA2
     def test_instr_bass_voicing_keeps_the_lows(self):
         """BASS mode passes the lows clean around the dirt path: a 41 Hz note stays audible."""
         x=sine(41.2,FS,.3)
         y=self.render(x,{INSTR:1.,GAIN:80.})[FS//2:]
         self.assertGreater(tone(y,41.2)/.3,.5)
     def test_silence_stays_silence(self):
-        self.assertEqual(self.render([0.]*FS,{GAIN:100.,OS:1.}),[0.]*FS)
+        for m in range(5):
+            self.assertEqual(self.render([0.]*FS,{GAIN:100.,OS:float(m)}),[0.]*FS,m)
     def test_hot_input_stays_bounded(self):
-        y=self.render(noise(FS,a=4.),{GAIN:100.,TREBLE:100.,OUTPUT:100.,OS:1.})
-        self.assertTrue(all(math.isfinite(v) and abs(v)<=12. for v in y))
+        for m in range(5):
+            y=self.render(noise(FS,a=4.),{GAIN:100.,TREBLE:100.,OUTPUT:100.,OS:float(m)})
+            self.assertTrue(all(math.isfinite(v) and abs(v)<=12. for v in y),m)
 if __name__=='__main__':unittest.main()

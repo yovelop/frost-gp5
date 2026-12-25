@@ -586,13 +586,16 @@ It has its own small state (no workspace), so it can sit in the same
 chain as a delay or reverb.
 
 **KLONOS** (OVERDRIVE, OVERSAMPLED CENTAUR) is a Centaur-style transparent
-boost whose dirt path runs oversampled instead of with ADAA: the drive signal
-is interpolated up to 2x or 3x the sample rate, clipped with the plain clippers
-at the high rate and averaged back down, which softens the top octave of the
-clipped signal. **GAIN** turns the clean boost into overdrive (the clean guitar
-always stays under it), **TREBLE** is the treble of the drive, **OUTPUT** is the
-output level (50 = unity) and **OS** picks the rate: **2X** costs less DSP,
-**3X** is smoother. It has its own small state (no workspace).
+boost whose dirt path runs above the sample rate instead of with ADAA. **GAIN**
+turns the clean boost into overdrive (the clean guitar always stays under it),
+**TREBLE** is the treble of the drive, **OUTPUT** is the output level (50 = unity)
+and **OS** picks the dirt path's anti-aliasing: **2X** / **3X** interpolate the
+drive up and box-average the clipped result back down (2X costs less DSP, 3X is
+smoother; the interpolation softens the top octave), **HB** runs it through a
+halfband IIR filter pair at 2x (proper image rejection and anti-alias, no
+interpolation smear), **HB+AA** adds ADAA1 to the HB clippers, and **AA2** keeps
+the cheap 2x interpolation but clips with ADAA1. It has its own small state (no
+workspace).
 
 **BASSDRV** (OVERDRIVE) is adapted from Airwindows BassDrive: a bass
 overdrive that splits the signal into four bands, drives each on its own
