@@ -597,12 +597,15 @@ cascaded at 4x (proper image rejection and anti-alias, no interpolation
 smear), **HB+AA** adds ADAA1 to the HB clippers, **AA2** / **AA3** / **AA4**
 keep the cheap N-times interpolation but clip with ADAA1, **A2t** clips at
 the sample rate with ADAA2 true (a cubic-knee segment mean, no interpolation),
-**A22** uses 2x interpolation with ADAA2 true, and **A3f** uses 3x
-interpolation with fast ADAA3 (a simplified ADAA3). It has its own small
-state (no workspace). **HORSE** has the same OS switch: **STOCK** (the
-default) is its original 48k path with ADAA1 -- the sound of every preset
-made before this option existed -- and the other eleven values are KLONOS's
-modes.
+**A22** uses 2x interpolation with ADAA2 true, **A3f** uses 3x
+interpolation with fast ADAA3 (a simplified ADAA3), **x2f** uses 2x polyphase
+8-tap FIR interpolation (proper image rejection, r8brain-class) with plain
+clippers, and **pw4** adds fast ADAA4 (the soft clip of the four-sample
+moving average) to the x2f path -- the cleanest oversampled path on the fold
+metric. It has its own small state (no workspace). **HORSE** has the same OS
+switch: **STOCK** (the default) is its original 48k path with ADAA1 -- the
+sound of every preset made before this option existed -- and the other eleven
+values are KLONOS's modes; x2f and pw4 are KLONOS-only for now.
 
 **BASSDRV** (OVERDRIVE) is adapted from Airwindows BassDrive: a bass
 overdrive that splits the signal into four bands, drives each on its own

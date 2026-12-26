@@ -15,6 +15,10 @@
  *   A22       2x interpolation with ADAA2 true on both clippers
  *   A3f       3x interpolation with fast ADAA3 (a simplified ADAA3: the soft clip of the
  *             three-sample moving average) on both clippers
+ *   x2f       2x polyphase 8-tap FIR interpolation (proper image rejection, r8brain-class)
+ *             with plain clippers
+ *   pw4       the x2f path with fast ADAA4 (the soft clip of the four-sample moving
+ *             average) on both clippers -- the cleanest oversampled path
  * HORSE additionally has OS 0 = STOCK: its own 48k path with ADAA1, unchanged.
  *
  * State (float slots, per instance; the caller passes the right pointers):
@@ -22,6 +26,8 @@
  *   ADAA1: 1 float per clipper (previous input)          -> frost_soft_clip_aa / frost_germanium_clip_aa
  *   ADAA2 true: 1 float per clipper (previous input)     -> centaur_adaa2_clip
  *   fast ADAA3: 2 floats per clipper (two previous inputs) -> centaur_*_clip_aa3
+ *   fast ADAA4: 3 floats per clipper (three previous inputs) -> centaur_*_clip_w4
+ *   polyphase FIR: 8 floats (the 8-tap delay)             -> centaur_fir8
  *   interpolation history: 1 float (previous sample)
  */
 #include "../common/frost_dsp.h"
@@ -120,5 +126,46 @@ static inline __attribute__((always_inline)) float centaur_clip_aa3(float *zs,fl
 {
     float v=6.0f*centaur_soft_clip_aa3(zs,u*(1.0f/6.0f));
     return 0.35f*centaur_germanium_clip_aa3(zg,v*(1.0f/0.35f))*2.2f;
+}
+
+/* fast ADAA4: one tap wider than fast ADAA3 -- the soft / germanium clip of the FOUR-sample
+ * moving average (no cubic knee). z[0..2] = the three previous inputs per clipper. The wider
+ * window deepens the near-Nyquist roll-off, but only helps above the sample rate (at 48k the
+ * deep-saturation rails dominate; at 96k the 3rd harmonic stays below Nyquist and the window
+ * suppresses it). */
+static inline __attribute__((always_inline)) float centaur_soft_clip_w4(float *z,float x)
+{
+    float m=(z[0]+z[1]+z[2]+x)*(1.0f/4.0f);z[2]=z[1];z[1]=z[0];z[0]=x;
+    return frost_soft_clip(m);
+}
+static inline __attribute__((always_inline)) float centaur_germanium_clip_w4(float *z,float x)
+{
+    float m=(z[0]+z[1]+z[2]+x)*(1.0f/4.0f);z[2]=z[1];z[1]=z[0];z[0]=x;
+    return frost_germanium_clip(m);
+}
+static inline __attribute__((always_inline)) float centaur_clip_w4(float *zs,float *zg,float u)
+{
+    float v=6.0f*centaur_soft_clip_w4(zs,u*(1.0f/6.0f));
+    return 0.35f*centaur_germanium_clip_w4(zg,v*(1.0f/0.35f))*2.2f;
+}
+
+/* 8-tap hamming-windowed sinc, cutoff pi/2 at 96 kHz (preserves 0..24 kHz, rejects the
+ * 48..96 kHz images): the proper 2x interpolation filter for x2f / pw4 (r8brain-class
+ * polyphase, zero-stuff then convolve). centaur_fir8 pushes x into the 8-float delay and
+ * returns the filtered output; the 2x upsample pushes the real sample then a zero. */
+#define FROST_CENTAUR_POLY8_0 (-0.010289329f)
+#define FROST_CENTAUR_POLY8_1 (-0.045591062f)
+#define FROST_CENTAUR_POLY8_2 ( 0.192775618f)
+#define FROST_CENTAUR_POLY8_3 ( 0.859303018f)
+#define FROST_CENTAUR_POLY8_4 ( 0.859303018f)
+#define FROST_CENTAUR_POLY8_5 ( 0.192775618f)
+#define FROST_CENTAUR_POLY8_6 (-0.045591062f)
+#define FROST_CENTAUR_POLY8_7 (-0.010289329f)
+static inline __attribute__((always_inline)) float centaur_fir8(float *d,float x)
+{
+    d[7]=d[6];d[6]=d[5];d[5]=d[4];d[4]=d[3];d[3]=d[2];d[2]=d[1];d[1]=d[0];d[0]=x;
+    return FROST_CENTAUR_POLY8_0*d[0]+FROST_CENTAUR_POLY8_1*d[1]+FROST_CENTAUR_POLY8_2*d[2]
+          +FROST_CENTAUR_POLY8_3*d[3]+FROST_CENTAUR_POLY8_4*d[4]+FROST_CENTAUR_POLY8_5*d[5]
+          +FROST_CENTAUR_POLY8_6*d[6]+FROST_CENTAUR_POLY8_7*d[7];
 }
 #endif

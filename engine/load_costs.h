@@ -29,7 +29,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
        * halfband IIR pair at 2x, proper image rejection), HB4X 88000 (the halfband pair cascaded at 4x:
        * up 48->96->192, clip, down 192->96->48), HB+AA 66000 (HB + ADAA1 on the clippers), AA2 62000,
        * AA3 68000, AA4 74000 (N-times interpolation + ADAA1), A2t 52000 (ADAA2 true at the sample
-       * rate), A22 70000 (2x + ADAA2 true), A3f 72000 (3x + fast ADAA3). ADAA1 at Nx clips the segment
+       * rate), A22 70000 (2x + ADAA2 true), A3f 72000 (3x + fast ADAA3), x2f 53000 (2x + polyphase 8-tap FIR + plain clippers; the FIR replaces the cheap linear interpolation: 2 substeps x 8 taps x 64 samples ~ 2-4k cycles of MACs and delay moves, ~+3000 over 2X), pw4 55000 (2x polyphase + fast ADAA4; the four-sample moving average on both clippers ~+2000 over x2f). x2f / pw4 are cheaper than HB4X, so the dearest stays HB4X and the catalog load is unchanged. ADAA1 at Nx clips the segment
        * mean per substep; ADAA2 true is a cubic-knee mean, dearer still. Measure each mode alone on the
        * the slot-load meter while playing; the budget leaves room at the dearest. */
 };

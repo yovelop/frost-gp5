@@ -3,7 +3,9 @@
  * interpolate up and box-average down with the plain clippers; HB uses a halfband IIR pair at 2x and
  * HB4X cascades it at 4x; HB+AA adds ADAA1 to the HB clippers; AA2/AA3/AA4 clip with ADAA1 ("fast
  * ADAA2") at N-times interpolation; A2t clips at the sample rate with ADAA2 true; A22 uses 2x
- * interpolation with ADAA2 true; A3f uses 3x interpolation with fast ADAA3. Values are normalized:
+ * interpolation with ADAA2 true; A3f uses 3x interpolation with fast ADAA3; x2f uses 2x
+ * polyphase 8-tap FIR interpolation with plain clippers; pw4 adds fast ADAA4 (the four-sample
+ * window) -- the cleanest oversampled path. Values are normalized:
  * 1.0 ~ a hot pickup peak. */
 #include "klonos.h"
 #include <stddef.h>
@@ -20,7 +22,7 @@ static float klonos_out(float y){return frost_rail(y,8.0f);}
 
 /* The Centaur's coefficient set (drives.c klon_coef), plus the dirt path selector:
  * OS (p[3]): 0 = 2X, 1 = 3X, 2 = HB, 3 = HB4X, 4 = HB+AA, 5 = AA2, 6 = AA3, 7 = AA4,
- * 8 = A2t, 9 = A22, 10 = A3f. n is the oversampling rate for the interpolation modes (and 1 for
+ * 8 = A2t, 9 = A22, 10 = A3f, 11 = x2f, 12 = pw4. n is the oversampling rate for the interpolation modes (and 1 for
  * A2t, which does not interpolate); inv = 1/n. n and inv are constants over a block. */
 typedef struct {float drive,clean,dirty,tone,level;unsigned n;float inv;unsigned os;} FrostKlonOsCoef;
 static inline __attribute__((always_inline)) void klonos_coef(FrostKlonOsCoef *c,const float *p)
@@ -28,10 +30,10 @@ static inline __attribute__((always_inline)) void klonos_coef(FrostKlonOsCoef *c
     float t=p[0]*0.01f,tr=p[1]*0.01f;
     c->drive=1.0f+60.0f*t*t;c->clean=1.0f-0.8f*t;c->dirty=0.2f+0.8f*t;
     c->tone=(2.2f*tr-1.0f)*0.8f;c->level=frost_level(p[2]);
-    unsigned os=(unsigned)(p[3]+0.5f);if(os>10u)os=10u;   /* the OS switch is stepped 0..10 */
+    unsigned os=(unsigned)(p[3]+0.5f);if(os>12u)os=12u;   /* the OS switch is stepped 0..12 */
     c->os=os;
     unsigned n=1u;
-    if(os==0u||os==5u||os==9u)n=2u;
+    if(os==0u||os==5u||os==9u||os==11u||os==12u)n=2u;
     else if(os==1u||os==6u||os==10u)n=3u;
     else if(os==7u)n=4u;
     c->n=n;c->inv=1.0f/(float)n;
@@ -102,6 +104,23 @@ static inline __attribute__((always_inline)) float klonos_step(FrostKlonOs *s,fl
             acc+=u;
         }
         d=acc*(1.0f/3.0f);
+    }else if(c->os==11u){
+        /* x2f: 2x polyphase 8-tap FIR interpolation (proper image rejection, r8brain-class),
+         * plain clippers at 96 kHz, box-average decimation. The FIR-only variant: no ADAA window. */
+        u=centaur_fir8(&s->z[16],d);          /* 96 kHz substep 0: the real sample, filtered up */
+        v=centaur_fir8(&s->z[16],0.0f);       /* 96 kHz substep 1: the zero-stuffed */
+        u=centaur_clip(u);v=centaur_clip(v);
+        d=0.5f*(u+v);
+    }else if(c->os==12u){
+        /* pw4: 2x polyphase 8-tap FIR interpolation with fast ADAA4 (the soft clip of the
+         * four-sample moving average) on both clippers at 96 kHz, box-average decimation.
+         * The wide window suppresses the 3rd harmonic (below 96 kHz Nyquist) -- the cleanest
+         * oversampled path on the fold metric. */
+        u=centaur_fir8(&s->z[16],d);
+        v=centaur_fir8(&s->z[16],0.0f);
+        u=centaur_clip_w4(&s->z[28],&s->z[31],u);
+        v=centaur_clip_w4(&s->z[28],&s->z[31],v);
+        d=0.5f*(u+v);
     }else{
         /* 2X / 3X: linear interpolation up, plain clippers at the high rate, box-average down. */
         prev=s->z[7];s->z[7]=d;

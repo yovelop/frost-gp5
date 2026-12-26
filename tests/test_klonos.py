@@ -4,13 +4,14 @@ anti-aliasing: 2X/3X interpolate up and box-average down (plain clippers); HB us
 pair at 2x; HB4X cascades the halfband pair at 4x; HB+AA adds ADAA1 to the HB clippers; AA2/AA3/AA4
 keep the cheap N-times interpolation but clip with ADAA1 ("fast ADAA2"); A2t clips at the sample
 rate with ADAA2 true (cubic-knee segment mean); A22 uses 2x interpolation with ADAA2 true; A3f uses
-3x interpolation with fast ADAA3. Through the real registry and its block entry
-(tests/new_effects_host.c). Host evidence only; the DSP cost in load_costs.h is an estimate until
-the pedal measures it."""
+3x interpolation with fast ADAA3; x2f uses 2x polyphase 8-tap FIR interpolation with plain clippers;
+pw4 adds fast ADAA4 (the four-sample window) -- the cleanest oversampled path. Through the real
+registry and its block entry (tests/new_effects_host.c). Host evidence only; the DSP cost in
+load_costs.h is an estimate until the pedal measures it."""
 import ctypes as ct,math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
 GAIN,TREBLE,OUTPUT,OS,INSTR=range(5)
-NOS=11   # the OS switch is stepped 0..10
+NOS=13   # the OS switch is stepped 0..12
 def noise(n,a=.3,seed=1):
     out=[];s=seed
     for _ in range(n):s=(s*1103515245+12345)&0x7fffffff;out.append(a*(s/0x3fffffff-1.))
@@ -33,12 +34,13 @@ class KlonOsTests(Probe,unittest.TestCase):
     SETS=[{},{GAIN:80.},{OS:1.,GAIN:100.,TREBLE:80.,OUTPUT:70.},{INSTR:1.,GAIN:60.,OUTPUT:60.},
           {GAIN:0.,TREBLE:0.,OUTPUT:0.,OS:1.,INSTR:1.},{OS:2.,GAIN:70.,TREBLE:60.},{OS:3.,GAIN:80.,OUTPUT:70.},
           {OS:4.,GAIN:70.,INSTR:1.},{OS:5.,GAIN:75.},{OS:6.,GAIN:80.,OUTPUT:70.},{OS:7.,GAIN:70.,TREBLE:60.},
-          {OS:8.,GAIN:70.,TREBLE:60.},{OS:9.,GAIN:80.,OUTPUT:70.},{OS:10.,GAIN:70.,INSTR:1.}]
+          {OS:8.,GAIN:70.,TREBLE:60.},{OS:9.,GAIN:80.,OUTPUT:70.},{OS:10.,GAIN:70.,INSTR:1.},
+          {OS:11.,GAIN:75.,TREBLE:60.},{OS:12.,GAIN:80.,OUTPUT:70.}]
     def test_registry(self):
         self.check_registry(b'KLONOS',['GAIN','TREBLE','OUTPUT','OS','INSTR'],'OVERDRIVE',workspace=False)
         self.assertEqual(self.c.lib_parameter_count(self.TYPE),5)
         self.c.lib_bound.restype=ct.c_float
-        for p,(lo,hi,init) in enumerate([(0.,100.,30.),(0.,100.,50.),(0.,100.,50.),(0.,10.,0.),(0.,1.,0.)]):
+        for p,(lo,hi,init) in enumerate([(0.,100.,30.),(0.,100.,50.),(0.,100.,50.),(0.,12.,0.),(0.,1.,0.)]):
             self.assertEqual([self.c.lib_bound(self.TYPE,p,i) for i in range(3)],[lo,hi,init],p)
     def test_block_equals_sample(self):
         for params in self.SETS:self.check_parity(params)
@@ -54,14 +56,14 @@ class KlonOsTests(Probe,unittest.TestCase):
         a=self.render(x,{GAIN:70.,OS:0.});b=self.render(x,{GAIN:70.,OS:1.})
         self.assertNotEqual(a,b)
     def test_every_os_mode_drives(self):
-        """All eleven OS modes (2X, 3X, HB, HB4X, HB+AA, AA2, AA3, AA4, A2t, A22, A3f) drive: a note
+        """All thirteen OS modes (2X, 3X, HB, HB4X, HB+AA, AA2, AA3, AA4, A2t, A22, A3f, x2f, pw4) drive: a note
         at GAIN 70 comes out audible."""
         x=sine(440,FS,.2)
         for m in range(NOS):
             y=self.render(x,{GAIN:70.,OS:float(m)})[FS//4:]
             self.assertGreater(rms(y),.01,m)
     def test_os_modes_are_distinct(self):
-        """The eleven dirt paths are not bit for bit: each anti-aliasing differs from the others."""
+        """The thirteen dirt paths are not bit for bit: each anti-aliasing differs from the others."""
         x=sine(440,FS//2,.2)
         outs=[self.render(x,{GAIN:70.,OS:float(m)}) for m in range(NOS)]
         for a in range(NOS):
@@ -76,6 +78,7 @@ class KlonOsTests(Probe,unittest.TestCase):
         fb=lambda m:foldback(self.render(x,{GAIN:90.,OS:float(m)})[FS//4:])
         self.assertLess(fb(4),fb(0))   # HB+AA
         self.assertLess(fb(5),fb(0))   # AA2
+        self.assertLess(fb(12),fb(11)) # pw4 (fast ADAA4) aliases less than x2f (plain-clipped FIR)
     def test_instr_bass_voicing_keeps_the_lows(self):
         """BASS mode passes the lows clean around the dirt path: a 41 Hz note stays audible."""
         x=sine(41.2,FS,.3)
