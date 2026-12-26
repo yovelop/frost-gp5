@@ -10,7 +10,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
       * leaves room for that. */
      3400, 7300, 5000, 9100, 9800, 21400, 18500, 20100,
-     58800, 25400, 30800, 34600, 28000, 39700, 38600, 28800,
+     58800, 25400, 30800, 68000, /* 11 HORSE: dearest OS mode (HB4X) estimated, NOT measured; STOCK 34600 measured 2026-12-23. OS estimates (cycles/block): STOCK 34600, 2X 40000, 3X 46000, HB 42000, HB4X 68000 (4x cascaded halfband), HB+AA 52000, AA2 48000, AA3 54000, AA4 60000, A2t 40000, A22 56000, A3f 58000. Measure each alone on the pedal. */ 28000, 39700, 38600, 28800,
      34200, 18400, 20000, 43200, 39500, 18000, 27900, 17400,
      16000, 17600, 24600, 6300, 97300, 13800, 23500, 31600,
      14400, 13500, 44200, 27300, 21900, 9700, 7200, 16300,
@@ -24,11 +24,13 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      23900, 21300, 14000, 26700, 60000, 15500, 9500, 9900,
      7200, 16200, 39700, 17500, 17100, 19800, 13800, 43700,
      89500, 28500, 33900, 95800, 24100,
-     66000   /* KLONOS (117): NOT measured; estimated, the dearest OS mode (HB+AA). The dirt path runs
+     88000   /* KLONOS (117): NOT measured; estimated, the dearest OS mode (HB4X). The dirt path runs
        * above the sample rate; the OS modes estimate (cycles/block): 2X 50000, 3X 58000, HB 54000 (a
-       * halfband IIR pair at 2x, proper image rejection), HB+AA 66000 (HB + ADAA1 on the clippers),
-       * AA2 62000 (cheap 2x interpolation + ADAA1). ADAA1 at 2x clips the segment mean twice per sample,
-       * dearer than the plain clippers the 2X/3X/HB modes use. Measure each mode alone on the pedal with
+       * halfband IIR pair at 2x, proper image rejection), HB4X 88000 (the halfband pair cascaded at 4x:
+       * up 48->96->192, clip, down 192->96->48), HB+AA 66000 (HB + ADAA1 on the clippers), AA2 62000,
+       * AA3 68000, AA4 74000 (N-times interpolation + ADAA1), A2t 52000 (ADAA2 true at the sample
+       * rate), A22 70000 (2x + ADAA2 true), A3f 72000 (3x + fast ADAA3). ADAA1 at Nx clips the segment
+       * mean per substep; ADAA2 true is a cubic-knee mean, dearer still. Measure each mode alone on the
        * the slot-load meter while playing; the budget leaves room at the dearest. */
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:

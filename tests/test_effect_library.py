@@ -73,7 +73,7 @@ class LibraryTests(unittest.TestCase):
     def test_registry_appends_ids_and_keeps_original_nine(self):
         c=self.c;self.assertEqual(c.lib_effect_count(),118)
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[2,1,3,3,3,3,4,3,4])   # GAIN: merged Gain/Boost now has GAIN dB + BRIGHT; CHORUS INSTR
-        counts={TS:5,BD2:4,KLON:4,BB:5,OCD:5,DS1:3,RAT:5,DISTPLUS:3,   # drives +INSTR (BASS mode)
+        counts={TS:5,BD2:4,KLON:5,BB:5,OCD:5,DS1:3,RAT:5,DISTPLUS:3,   # drives +INSTR (BASS mode); KLON +OS (2026-12-26: STOCK plus the KLONOS modes)
                 DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:3,CE2:4,   # CE2 +MIX (2026-12-11), +INSTR; PH90 +INSTR
                 MISTRESS:5,M117:5,VIBE:5,VB2:5,   # +INSTR (BASS mode)

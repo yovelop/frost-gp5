@@ -586,16 +586,23 @@ It has its own small state (no workspace), so it can sit in the same
 chain as a delay or reverb.
 
 **KLONOS** (OVERDRIVE, OVERSAMPLED CENTAUR) is a Centaur-style transparent
-boost whose dirt path runs above the sample rate instead of with ADAA. **GAIN**
-turns the clean boost into overdrive (the clean guitar always stays under it),
-**TREBLE** is the treble of the drive, **OUTPUT** is the output level (50 = unity)
-and **OS** picks the dirt path's anti-aliasing: **2X** / **3X** interpolate the
-drive up and box-average the clipped result back down (2X costs less DSP, 3X is
-smoother; the interpolation softens the top octave), **HB** runs it through a
-halfband IIR filter pair at 2x (proper image rejection and anti-alias, no
-interpolation smear), **HB+AA** adds ADAA1 to the HB clippers, and **AA2** keeps
-the cheap 2x interpolation but clips with ADAA1. It has its own small state (no
-workspace).
+boost whose dirt path runs above the sample rate instead of at the sample
+rate. **GAIN** turns the clean boost into overdrive (the clean guitar always
+stays under it), **TREBLE** is the treble of the drive, **OUTPUT** is the
+output level (50 = unity) and **OS** picks the dirt path's anti-aliasing:
+**2X** / **3X** interpolate the drive up and box-average the clipped result
+back down (2X costs less DSP, 3X is smoother; the interpolation softens the
+top octave), **HB** / **HB4X** run it through a halfband IIR pair at 2x /
+cascaded at 4x (proper image rejection and anti-alias, no interpolation
+smear), **HB+AA** adds ADAA1 to the HB clippers, **AA2** / **AA3** / **AA4**
+keep the cheap N-times interpolation but clip with ADAA1, **A2t** clips at
+the sample rate with ADAA2 true (a cubic-knee segment mean, no interpolation),
+**A22** uses 2x interpolation with ADAA2 true, and **A3f** uses 3x
+interpolation with fast ADAA3 (a simplified ADAA3). It has its own small
+state (no workspace). **HORSE** has the same OS switch: **STOCK** (the
+default) is its original 48k path with ADAA1 -- the sound of every preset
+made before this option existed -- and the other eleven values are KLONOS's
+modes.
 
 **BASSDRV** (OVERDRIVE) is adapted from Airwindows BassDrive: a bass
 overdrive that splits the signal into four bands, drives each on its own

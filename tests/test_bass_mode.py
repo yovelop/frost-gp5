@@ -62,20 +62,28 @@ class BassModeTests(unittest.TestCase):
         c.bm_set_engage.argtypes=[ct.c_float];c.bm_continue.argtypes=c.bm_render.argtypes
     def params(self,t,instr=0.):
         n=self.c.lib_parameter_count(t);p=[self.c.lib_bound(t,j,2) for j in range(n)]
-        if t in INSTR_TYPES:p[-1]=instr
+        if t in INSTR_TYPES:
+            i=[q for q in range(n) if self.c.lib_parameter_name(t,q)==b'INSTR'][0]
+            p[i]=instr   # by name: HORSE (11) has OS after INSTR (added 2026-12-26), so INSTR is not the last parameter there
         return p
     def render(self,t,x,p,chunk=None):
         if chunk is None:chunk=64 if self.c.bm_has_block(t) else 0
         n=len(x);a=(ct.c_float*n)(*x);y=(ct.c_float*n)();pp=(ct.c_float*10)(*p)
         self.assertEqual(self.c.bm_render(t,pp,len(p),a,y,n,chunk),1,(t,chunk));return y
 
-    def test_instr_is_the_last_parameter_and_defaults_to_gtr(self):
+    def test_instr_is_the_trailing_parameter_and_defaults_to_gtr(self):
+        """INSTR voices the models for bass and defaults to GTR. It is the last parameter everywhere
+        except HORSE (11), where the OS switch was appended after it (2026-12-26) so that old presets
+        keep INSTR at p[3]."""
         c=self.c;cat=json.loads((ROOT/'web/effects-48k.json').read_text())['effects']
         for t in INSTR_TYPES:
             n=c.lib_parameter_count(t);self.assertLessEqual(n,10,t)
-            self.assertEqual(c.lib_parameter_name(t,n-1),b'INSTR',t)
-            self.assertEqual([c.lib_bound(t,n-1,k) for k in range(3)],[0.,1.,0.],t)
-            q=cat[str(t)]['params'][-1];self.assertEqual((q['name'],q['labels'],q['initial'],q['step']),('INSTR',['GTR','BASS'],0,1),t)
+            idx=[p for p in range(n) if c.lib_parameter_name(t,p)==b'INSTR']
+            self.assertEqual(len(idx),1,t)
+            i=idx[0]
+            self.assertEqual(i==n-1,t!=11,t)   # HORSE: OS after INSTR; everywhere else INSTR last
+            self.assertEqual([c.lib_bound(t,i,k) for k in range(3)],[0.,1.,0.],t)
+            q=cat[str(t)]['params'][i];self.assertEqual((q['name'],q['labels'],q['initial'],q['step']),('INSTR',['GTR','BASS'],0,1),t)
 
     def test_gtr_is_bit_identical_to_before(self):
         gold=json.loads((ROOT/'tests/fixtures/bass_mode_gtr.json').read_text())['types']

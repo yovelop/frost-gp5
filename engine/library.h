@@ -67,9 +67,10 @@ static const char *const frost_labels_instr[]={"GTR","BASS"};
 
 #define FROST_LIB_TS(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODEL",1,0,frost_labels_ts),FROST_INSTR(X)
 #define FROST_LIB_BD2(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
-#define FROST_LIB_KLON(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X)
-static const char *const frost_labels_klonos[]={"2X","3X","HB","HB+AA","AA2"};   /* KLONOS: dirt-path anti-alias (2X/3X interpolate, HB halfband, HB+AA/AA2 add ADAA1) */
-#define FROST_LIB_KLONOS(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_SWITCH(X,"OS",4,0,frost_labels_klonos),FROST_INSTR(X)
+#define FROST_LIB_KLON(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X),FROST_SWITCH(X,"OS",11,0,frost_labels_horse)
+static const char *const frost_labels_klonos[]={"2X","3X","HB","HB4X","HB+AA","AA2","AA3","AA4","A2t","A22","A3f"};   /* KLONOS: dirt-path anti-alias (2X/3X interpolate, HB/HB4X halfband, HB+AA/AA2/AA3/AA4 ADAA1, A2t/A22 ADAA2 true, A3f fast ADAA3) */
+static const char *const frost_labels_horse[]={"STOCK","2X","3X","HB","HB4X","HB+AA","AA2","AA3","AA4","A2t","A22","A3f"};   /* HORSE: STOCK = the original 48k path; the rest as KLONOS */
+#define FROST_LIB_KLONOS(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_SWITCH(X,"OS",10,0,frost_labels_klonos),FROST_INSTR(X)
 #define FROST_LIB_BLUESBREAKER(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_bb),FROST_INSTR(X)
 #define FROST_LIB_OCD(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"PEAK",1,1,frost_labels_ocd),FROST_INSTR(X)
 #define FROST_LIB_DS1(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)

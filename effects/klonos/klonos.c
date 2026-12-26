@@ -1,7 +1,10 @@
 /* KLONOS: the Centaur's topology (see effects/drives/drives.c klon) with the dirt path run above the
- * sample rate (see klonos.h). OS picks the anti-aliasing: 2X/3X interpolate up and box-average down
- * with the plain clippers; HB uses a halfband IIR pair at 2x; HB+AA adds ADAA1 to the HB clippers;
- * AA2 keeps the cheap 2x interpolation but clips with ADAA1. Values are normalized: 1.0 ~ a hot pickup peak. */
+ * sample rate (see klonos.h and effects/common/centaur_os.h). OS picks the anti-aliasing: 2X/3X
+ * interpolate up and box-average down with the plain clippers; HB uses a halfband IIR pair at 2x and
+ * HB4X cascades it at 4x; HB+AA adds ADAA1 to the HB clippers; AA2/AA3/AA4 clip with ADAA1 ("fast
+ * ADAA2") at N-times interpolation; A2t clips at the sample rate with ADAA2 true; A22 uses 2x
+ * interpolation with ADAA2 true; A3f uses 3x interpolation with fast ADAA3. Values are normalized:
+ * 1.0 ~ a hot pickup peak. */
 #include "klonos.h"
 #include <stddef.h>
 #include "../common/frost_bass.h"
@@ -15,80 +18,90 @@ static float klonos_out(float y){return frost_rail(y,8.0f);}
 #define KLONOS_SIGN (-1.0f)
 #define KLONOS_TRIM 1.0f
 
-/* The halfband low-pass for the HB dirt path (3rd-order elliptic, cutoff pi/2 at 96 kHz): keeps
- * 0..24 kHz flat (-0.1 dB at the transition), -18 dB at 36 kHz, -60 dB at 45.6 kHz; poles 0.689 and
- * 0.011 (stable). Transposed DF-II, three state floats; a[0] = 1. Used both to upsample (zero-stuff,
- * then filter: proper image rejection) and to downsample (anti-alias before decimation). */
-#define KLONOS_HB_B0 0.23203f
-#define KLONOS_HB_B1 0.68371f
-#define KLONOS_HB_B2 0.68371f
-#define KLONOS_HB_B3 0.23203f
-#define KLONOS_HB_A1 0.36577f
-#define KLONOS_HB_A2 0.47099f
-#define KLONOS_HB_A3 (-0.00529f)
-static inline __attribute__((always_inline)) float klonos_hb(float *z,float x)
-{
-    float y=KLONOS_HB_B0*x+z[0];
-    z[0]=KLONOS_HB_B1*x-KLONOS_HB_A1*y+z[1];
-    z[1]=KLONOS_HB_B2*x-KLONOS_HB_A2*y+z[2];
-    z[2]=KLONOS_HB_B3*x-KLONOS_HB_A3*y;
-    return y;
-}
-/* The Centaur's two clipper stages (soft silicon then germanium diodes), as in drives.c klon. Plain
- * (the 2X/3X/HB dirt paths) or with ADAA1 (HB+AA, AA2): the antiderivative clips the segment mean
- * between consecutive inputs, cutting fold-back at the cost of state and a gentle top-octave roll-off. */
-static inline __attribute__((always_inline)) float klonos_clip(float u)
-{
-    float v=6.0f*frost_soft_clip(u*(1.0f/6.0f));
-    return 0.35f*frost_germanium_clip(v*(1.0f/0.35f))*2.2f;
-}
-static inline __attribute__((always_inline)) float klonos_clip_aa(float *zs,float *zg,float u)
-{
-    float v=6.0f*frost_soft_clip_aa(zs,u*(1.0f/6.0f));
-    return 0.35f*frost_germanium_clip_aa(zg,v*(1.0f/0.35f))*2.2f;
-}
-
 /* The Centaur's coefficient set (drives.c klon_coef), plus the dirt path selector:
- * OS (p[3]): 0 = 2X, 1 = 3X, 2 = HB, 3 = HB+AA, 4 = AA2. n and inv are constants over a block. */
+ * OS (p[3]): 0 = 2X, 1 = 3X, 2 = HB, 3 = HB4X, 4 = HB+AA, 5 = AA2, 6 = AA3, 7 = AA4,
+ * 8 = A2t, 9 = A22, 10 = A3f. n is the oversampling rate for the interpolation modes (and 1 for
+ * A2t, which does not interpolate); inv = 1/n. n and inv are constants over a block. */
 typedef struct {float drive,clean,dirty,tone,level;unsigned n;float inv;unsigned os;} FrostKlonOsCoef;
 static inline __attribute__((always_inline)) void klonos_coef(FrostKlonOsCoef *c,const float *p)
 {
     float t=p[0]*0.01f,tr=p[1]*0.01f;
     c->drive=1.0f+60.0f*t*t;c->clean=1.0f-0.8f*t;c->dirty=0.2f+0.8f*t;
     c->tone=(2.2f*tr-1.0f)*0.8f;c->level=frost_level(p[2]);
-    unsigned os=(unsigned)(p[3]+0.5f);if(os>4u)os=4u;   /* the OS switch is stepped 0..4 */
+    unsigned os=(unsigned)(p[3]+0.5f);if(os>10u)os=10u;   /* the OS switch is stepped 0..10 */
     c->os=os;
-    c->n=(os==1u)?3u:2u;c->inv=1.0f/(float)c->n;   /* n is the oversampling rate for 2X/3X */
+    unsigned n=1u;
+    if(os==0u||os==5u||os==9u)n=2u;
+    else if(os==1u||os==6u||os==10u)n=3u;
+    else if(os==7u)n=4u;
+    c->n=n;c->inv=1.0f/(float)n;
 }
 /* One sample: the clean path and the tone shelf exactly as the Centaur model; the dirt path runs above
- * the sample rate per c->os. The 2X/3X paths linearly interpolate up and box-average down (the
- * interpolation softens the top octave); the HB paths use the halfband pair (proper image rejection);
- * HB+AA and AA2 clip with ADAA1. The OS branch is constant over a block, so the compiler hoists it. */
+ * the sample rate per c->os (see centaur_os.h). The OS branch is constant over a block, so the
+ * compiler hoists it. */
 static inline __attribute__((always_inline)) float klonos_step(FrostKlonOs *s,float x,const FrostKlonOsCoef *c)
 {
     float d,sum,hi,u,v,acc,prev,t;unsigned i;
     d=(x+1.5f*frost_hp(&s->z[0],x,frost_onepole(400.0f)))*c->drive;
-    if(c->os==2u||c->os==3u){
+    if(c->os==2u||c->os==4u){
         /* HB / HB+AA: zero-stuff up through the halfband filter (u = the real sample, v = the
          * interpolated one), clip at 96 kHz, halfband-filter back down and average (decimate). */
-        u=klonos_hb(&s->z[8],d);
-        v=klonos_hb(&s->z[8],0.0f);
-        if(c->os==3u){u=klonos_clip_aa(&s->z[14],&s->z[15],u);v=klonos_clip_aa(&s->z[14],&s->z[15],v);}
-        else{u=klonos_clip(u);v=klonos_clip(v);}
-        u=klonos_hb(&s->z[11],u);
-        v=klonos_hb(&s->z[11],v);
+        u=centaur_hb(&s->z[8],d);
+        v=centaur_hb(&s->z[8],0.0f);
+        if(c->os==4u){u=centaur_clip_aa(&s->z[14],&s->z[15],u);v=centaur_clip_aa(&s->z[14],&s->z[15],v);}
+        else{u=centaur_clip(u);v=centaur_clip(v);}
+        u=centaur_hb(&s->z[11],u);
+        v=centaur_hb(&s->z[11],v);
         d=0.5f*(u+v);
-    }else if(c->os==4u){
-        /* AA2: the cheap 2x linear interpolation, but clipped with ADAA1. */
+    }else if(c->os==3u){
+        /* HB4X: the halfband pair cascaded at 4x. Up 48->96 (stage 1) and 96->192 (stage 2), clip
+         * the four substeps at 192 kHz, then down 192->96 (stage 1) and 96->48 (stage 2), each
+         * stage filtering both substeps and averaging them (box-average decimation). */
+        float a0=centaur_hb(&s->z[16],d),a1=centaur_hb(&s->z[16],0.0f);
+        float b0=centaur_hb(&s->z[19],a0),b1=centaur_hb(&s->z[19],0.0f);
+        float b2=centaur_hb(&s->z[19],a1),b3=centaur_hb(&s->z[19],0.0f);
+        b0=centaur_clip(b0);b1=centaur_clip(b1);b2=centaur_clip(b2);b3=centaur_clip(b3);
+        float c0=centaur_hb(&s->z[22],b0),c1=centaur_hb(&s->z[22],b1);
+        float c2=centaur_hb(&s->z[22],b2),c3=centaur_hb(&s->z[22],b3);
+        float e0=0.5f*(c0+c1),e1=0.5f*(c2+c3);
+        float f0=centaur_hb(&s->z[25],e0),f1=centaur_hb(&s->z[25],e1);
+        d=0.5f*(f0+f1);
+    }else if(c->os==5u||c->os==6u||c->os==7u){
+        /* AA2 / AA3 / AA4: the cheap N-times linear interpolation, clipped with ADAA1. */
+        prev=s->z[7];s->z[7]=d;
+        acc=0.0f;
+        for(i=0;i<c->n;++i){
+            t=c->inv*(float)(i+1);                    /* 1 at the last tap: u = d exactly there */
+            u=prev*(1.0f-t)+d*t;
+            u=centaur_clip_aa(&s->z[14],&s->z[15],u);
+            acc+=u;
+        }
+        d=acc*c->inv;
+    }else if(c->os==8u){
+        /* A2t: no interpolation; ADAA2 true (cubic-knee segment mean) on both clippers. */
+        d=centaur_clip_adaa2(&s->z[28],&s->z[29],d);
+    }else if(c->os==9u){
+        /* A22: 2x linear interpolation with ADAA2 true on both clippers. */
         prev=s->z[7];s->z[7]=d;
         acc=0.0f;
         for(i=0;i<2u;++i){
-            t=0.5f*(float)(i+1);                    /* 1 at the last tap: u = d exactly there */
+            t=0.5f*(float)(i+1);
             u=prev*(1.0f-t)+d*t;
-            u=klonos_clip_aa(&s->z[14],&s->z[15],u);
+            u=centaur_clip_adaa2(&s->z[28],&s->z[29],u);
             acc+=u;
         }
         d=acc*0.5f;
+    }else if(c->os==10u){
+        /* A3f: 3x linear interpolation with fast ADAA3 (the soft clip of the three-sample mean). */
+        prev=s->z[7];s->z[7]=d;
+        acc=0.0f;
+        for(i=0;i<3u;++i){
+            t=(1.0f/3.0f)*(float)(i+1);
+            u=prev*(1.0f-t)+d*t;
+            u=centaur_clip_aa3(&s->z[30],&s->z[32],u);
+            acc+=u;
+        }
+        d=acc*(1.0f/3.0f);
     }else{
         /* 2X / 3X: linear interpolation up, plain clippers at the high rate, box-average down. */
         prev=s->z[7];s->z[7]=d;
@@ -96,7 +109,7 @@ static inline __attribute__((always_inline)) float klonos_step(FrostKlonOs *s,fl
         for(i=0;i<c->n;++i){
             t=c->inv*(float)(i+1);                    /* 1 at the last tap: u = d exactly there */
             u=prev*(1.0f-t)+d*t;
-            u=klonos_clip(u);
+            u=centaur_clip(u);
             acc+=u;
         }
         d=acc*c->inv;
