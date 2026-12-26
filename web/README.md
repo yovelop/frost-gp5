@@ -2,7 +2,9 @@
 
 The user-facing guide is [Website Guide](../docs/Website%20Guide.md).
 Serve this directory over localhost or HTTPS; opening index.html as a file
-does not provide a supported Web MIDI connection.
+does not provide a supported Web MIDI connection. `python tools/serve_web.py`
+from the repository root serves it at http://localhost:8000 and opens a browser
+(pass a port to change it, --no-open to keep the browser closed).
 
 | Files | Responsibility |
 |---|---|
