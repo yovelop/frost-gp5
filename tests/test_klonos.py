@@ -50,6 +50,16 @@ class KlonOsTests(Probe,unittest.TestCase):
         lo=rms(self.render(x,{GAIN:0.})[FS//4:])
         hi=rms(self.render(x,{GAIN:100.})[FS//4:])
         self.assertGreater(hi,lo)
+    def test_halfband_modes_match_the_interpolation_level(self):
+        """HB / HB4X / HB+AA clip at the full drive (the halfband up-filter halves the baseband,
+        DC gain 1; x2 restores it), so their loudness matches the plain 2X interpolation: the same
+        note at GAIN 50 comes out within ~0.5 dB of 2X, not 0.8-1.9 dB quieter as before the fix."""
+        x=sine(440,FS,.2)
+        base=rms(self.render(x,{GAIN:50.,OS:0.})[FS//4:])
+        for m in (2.,3.,4.):
+            r=rms(self.render(x,{GAIN:50.,OS:m})[FS//4:])
+            self.assertGreater(r/base,0.94,m)   # within ~0.5 dB of 2X
+            self.assertLess(r/base,1.06,m)
     def test_os_switch_changes_the_sound(self):
         """2X and 3X clip the same signal at different rates: not bit for bit."""
         x=sine(440,FS//2,.2)

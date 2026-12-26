@@ -165,19 +165,21 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
         d=6.0f*frost_soft_clip_aa(&s->z[6],d*(1.0f/6.0f));
         d=0.35f*frost_germanium_clip_aa(&s->z[8],d*(1.0f/0.35f))*2.2f;
     }else if(c->os==3u||c->os==5u){
-        /* HB / HB+AA: the halfband pair at 2x (centaur_os.h). */
-        u=centaur_hb(&s->z[13],d);
-        v=centaur_hb(&s->z[13],0.0f);
+        /* HB / HB+AA: the halfband pair at 2x (centaur_os.h). The up-filter halves the baseband
+         * (DC gain 1); x2 restores the level so the clipper sees the full drive and loudness matches. */
+        u=2.0f*centaur_hb(&s->z[13],d);
+        v=2.0f*centaur_hb(&s->z[13],0.0f);
         if(c->os==5u){u=centaur_clip_aa(&s->z[6],&s->z[8],u);v=centaur_clip_aa(&s->z[6],&s->z[8],v);}
         else{u=centaur_clip(u);v=centaur_clip(v);}
         u=centaur_hb(&s->z[16],u);
         v=centaur_hb(&s->z[16],v);
         d=0.5f*(u+v);
     }else if(c->os==4u){
-        /* HB4X: the halfband pair cascaded at 4x (up 48->96->192, clip, down 192->96->48). */
-        float a0=centaur_hb(&s->z[12],d),a1=centaur_hb(&s->z[12],0.0f);
-        float b0=centaur_hb(&s->z[15],a0),b1=centaur_hb(&s->z[15],0.0f);
-        float b2=centaur_hb(&s->z[15],a1),b3=centaur_hb(&s->z[15],0.0f);
+        /* HB4X: the halfband pair cascaded at 4x (up 48->96->192, clip, down 192->96->48). Each
+         * up-stage's halfband halves the baseband (DC gain 1); x2 after each stage restores the level. */
+        float a0=2.0f*centaur_hb(&s->z[12],d),a1=2.0f*centaur_hb(&s->z[12],0.0f);
+        float b0=2.0f*centaur_hb(&s->z[15],a0),b1=2.0f*centaur_hb(&s->z[15],0.0f);
+        float b2=2.0f*centaur_hb(&s->z[15],a1),b3=2.0f*centaur_hb(&s->z[15],0.0f);
         b0=centaur_clip(b0);b1=centaur_clip(b1);b2=centaur_clip(b2);b3=centaur_clip(b3);
         float c0=centaur_hb(&s->z[18],b0),c1=centaur_hb(&s->z[18],b1);
         float c2=centaur_hb(&s->z[18],b2),c3=centaur_hb(&s->z[18],b3);

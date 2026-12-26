@@ -47,9 +47,11 @@ static inline __attribute__((always_inline)) float klonos_step(FrostKlonOs *s,fl
     d=(x+1.5f*frost_hp(&s->z[0],x,frost_onepole(400.0f)))*c->drive;
     if(c->os==2u||c->os==4u){
         /* HB / HB+AA: zero-stuff up through the halfband filter (u = the real sample, v = the
-         * interpolated one), clip at 96 kHz, halfband-filter back down and average (decimate). */
-        u=centaur_hb(&s->z[8],d);
-        v=centaur_hb(&s->z[8],0.0f);
+         * interpolated one), clip at 96 kHz, halfband-filter back down and average (decimate).
+         * The halfband up-filter has DC gain 1, so zero-stuff + filter halves the baseband; x2
+         * restores the level so the clipper sees the full drive (as 2X does) and the loudness matches. */
+        u=2.0f*centaur_hb(&s->z[8],d);
+        v=2.0f*centaur_hb(&s->z[8],0.0f);
         if(c->os==4u){u=centaur_clip_aa(&s->z[14],&s->z[15],u);v=centaur_clip_aa(&s->z[14],&s->z[15],v);}
         else{u=centaur_clip(u);v=centaur_clip(v);}
         u=centaur_hb(&s->z[11],u);
@@ -58,10 +60,12 @@ static inline __attribute__((always_inline)) float klonos_step(FrostKlonOs *s,fl
     }else if(c->os==3u){
         /* HB4X: the halfband pair cascaded at 4x. Up 48->96 (stage 1) and 96->192 (stage 2), clip
          * the four substeps at 192 kHz, then down 192->96 (stage 1) and 96->48 (stage 2), each
-         * stage filtering both substeps and averaging them (box-average decimation). */
-        float a0=centaur_hb(&s->z[16],d),a1=centaur_hb(&s->z[16],0.0f);
-        float b0=centaur_hb(&s->z[19],a0),b1=centaur_hb(&s->z[19],0.0f);
-        float b2=centaur_hb(&s->z[19],a1),b3=centaur_hb(&s->z[19],0.0f);
+         * stage filtering both substeps and averaging them (box-average decimation). Each up-stage's
+         * halfband halves the baseband (DC gain 1); x2 after each stage restores the level so the
+         * clipper sees the full drive and the loudness matches. */
+        float a0=2.0f*centaur_hb(&s->z[16],d),a1=2.0f*centaur_hb(&s->z[16],0.0f);
+        float b0=2.0f*centaur_hb(&s->z[19],a0),b1=2.0f*centaur_hb(&s->z[19],0.0f);
+        float b2=2.0f*centaur_hb(&s->z[19],a1),b3=2.0f*centaur_hb(&s->z[19],0.0f);
         b0=centaur_clip(b0);b1=centaur_clip(b1);b2=centaur_clip(b2);b3=centaur_clip(b3);
         float c0=centaur_hb(&s->z[22],b0),c1=centaur_hb(&s->z[22],b1);
         float c2=centaur_hb(&s->z[22],b2),c3=centaur_hb(&s->z[22],b3);
