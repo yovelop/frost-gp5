@@ -2,7 +2,7 @@
 #define FROST_HORSE_OS_FIR_H
 /* HORSE FIR oversampling, the four variants picked from the horse_os_fir study
  * (download/horse_os_fir_variants.csv, report horse_fir_os_report.pdf). Drop-in for
- * effects/common/: the Centaur dirt path (KLONOS / HORSE klon, centaur_os.h clippers)
+ * effects/common/: the Centaur dirt path (HORSE klon, centaur_os.h clippers)
  * runs above the sample rate through a proper polyphase FIR pair instead of the
  * halfband / linear-interpolation OS paths. Kaiser beta 9, fc 24 kHz, unity in-band
  * gain through every chain.

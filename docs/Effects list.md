@@ -29,8 +29,7 @@ its own DSP and are not exact reproductions.
 | DRIVE | Overdrive | GAIN, TONE, VOL | — |
 | SCREAM | Screaming Mid OD | DRIVE, TONE, LEVEL, MODEL, INSTR (GTR / BASS) | Ibanez Tube Screamer TS808/TS9 |
 | BLUESY | Bluesy Crunch OD | GAIN, TONE, LEVEL, INSTR (GTR / BASS) | Boss BD-2 Blues Driver |
-| HORSE | Golden Horse OD: the Centaur's topology at the sample rate. OS picks the dirt path's anti-aliasing -- STOCK (the default) is the original 48k path with ADAA1, the sound of every preset made before this option existed; the other eleven values run the dirt path above the sample rate as KLONOS does | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS), OS (STOCK / 2X / 3X / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f) | Klon Centaur |
-| KLONOS | Oversampled Centaur: the Centaur's topology with the dirt path run above the sample rate. OS picks the anti-aliasing -- 2X/3X interpolate up and box-average down with the plain clippers (2X less DSP, 3X smoother); HB/HB4X run a halfband IIR pair at 2x/4x (proper image rejection); HB+AA adds ADAA1 to the HB clippers; AA2/AA3/AA4 keep the cheap N-times interpolation but clip with ADAA1; A2t clips at the sample rate with ADAA2 true (cubic-knee segment mean); A22 uses 2x interpolation with ADAA2 true; A3f uses 3x interpolation with fast ADAA3; x2f uses 2x polyphase 8-tap FIR interpolation with plain clippers; pw4 adds fast ADAA4 (the four-sample window) -- the cleanest oversampled path. Mono, its own small state (no workspace) | GAIN, TREBLE, OUTPUT, OS (2X / 3X / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f / x2f / pw4), INSTR (GTR / BASS) | Klon Centaur |
+| HORSE | Golden Horse OD: the Centaur's topology. OS picks the dirt path's anti-aliasing -- STOCK (the default) is the original 48k path with ADAA1, the sound of every preset made before this option existed; x2f/pw4 run a 2x polyphase 8-tap FIR pair (proper image rejection, r8brain-class; x2f plain clippers, pw4 adds fast ADAA4 -- the four-sample window -- the cleanest oversampled path); HB/HB4X run a halfband IIR pair at 2x/4x; HB+AA adds ADAA1 to the HB clippers; AA2/AA3/AA4 clip with ADAA1 at N-times interpolation; A2t clips at the sample rate with ADAA2 true (cubic-knee segment mean); A22 uses 2x interpolation with ADAA2 true; A3f uses 3x interpolation with fast ADAA3; 2XF16/2XF96 oversample at 96 kHz through a true halfband polyphase-FIR pair (15/95 taps over ring buffers) and 1.5XF32/1.5XF64 at 72 kHz (32/64 taps), all with ADAA1 clippers. Presets made when KLONOS was its own effect load as HORSE | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS), OS (STOCK / x2f / pw4 / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f / 2XF16 / 2XF96 / 1.5XF32 / 1.5XF64) | Klon Centaur |
 | BREAK | British Breakup OD | GAIN, TONE, VOLUME, MODE (OD / BOOST / DIST), INSTR (GTR / BASS) | Marshall Bluesbreaker pedal, Analog Man Duke of Tone |
 | OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK, INSTR (GTR / BASS) | Fulltone OCD |
 | YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL, INSTR (GTR / BASS) | Boss SD-1 Super Overdrive |
@@ -218,9 +217,10 @@ SL-100 preserves very quiet signals through its clipping stages.
 
 ## Common controls
 
-BLUESY, HORSE, KLONOS, BREAK, MOUSE and PLUS use block processing to reduce repeated
-control calculations while retaining their filters and antialiased clipping (KLONOS
-oversamples its dirt path instead). Their controls and preset format are unchanged.
+BLUESY, HORSE, BREAK, MOUSE and PLUS use block processing to reduce repeated
+control calculations while retaining their filters and antialiased clipping
+(HORSE oversamples its dirt path in its OS modes). Their controls and preset
+format are unchanged.
 Drive model changes clear cached coefficients before processing the new model.
 
 | Control | How to use it |

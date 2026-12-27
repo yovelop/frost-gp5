@@ -10,7 +10,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
       * leaves room for that. */
      2900, 6300, 4900, 9100, 11700, 21900, 17200, 20200,
-     37700, 26100, 31100, 68000, /* 11 HORSE: dearest OS mode (HB4X) estimated, NOT measured; STOCK 34600 measured 2026-12-23. OS estimates (cycles/block): STOCK 34600, 2X 40000, 3X 46000, HB 42000, HB4X 68000 (4x cascaded halfband), HB+AA 52000, AA2 48000, AA3 54000, AA4 60000, A2t 40000, A22 56000, A3f 58000. OSFIR (OS 12..15, the horse_os_fir.h cost model: base 28000 + FIR MACs x2 + adds x1 + muls x2 + clips x75/138), ADAA1 clippers: 2X_16+AA 47600, 2X_96+AA 55300, 15X_32+AA 45400, 15X_64+AA 49500. The 2x pair is now a true halfband (odd N, pre-add-folded symmetric arm over ring buffers), so every OSFIR mode sits below HB4X: the dearest OS mode stays HB4X (68000) and the catalog load is unchanged (the nine-slot chain fits: 202300 of 211000). Measure each alone on the pedal. */ 28200, 39900, 39000, 31800,
+     37700, 26100, 31100, 68000, /* 11 HORSE: dearest OS mode (HB4X) estimated, NOT measured; STOCK 34600 measured 2026-12-23. OS estimates (cycles/block): STOCK 34600, x2f 37300 (2x polyphase FIR, pre-add-folded centaur_fir8_pair: 4 muls + 7 adds per sample + plain clippers at 96 kHz + box average; KLONOS's mode, folded into HORSE 2026-12-28), pw4 41100 (the same FIR pair + fast ADAA4 clippers), HB 42000, HB4X 68000 (4x cascaded halfband), HB+AA 52000, AA2 47500, AA3 53500, AA4 59500, A2t 40000, A22 55500, A3f 57500 (the AA/A22/A3f modes: the last interpolation substep lands on t = 1 exactly, u = d bit for bit, so the loops clip d directly -- one interpolation less per sample, ~3 muls + 4 adds saved ~ -500 each). OSFIR (OS 12..15, the horse_os_fir.h cost model: base 28000 + FIR MACs x2 + adds x1 + muls x2 + clips x75/138), ADAA1 clippers: 2X_16+AA 47600, 2X_96+AA 55300, 15X_32+AA 45400, 15X_64+AA 49500. The 2x pair is a true halfband (odd N, pre-add-folded symmetric arm over ring buffers), so every OSFIR mode sits below HB4X: the dearest OS mode stays HB4X (68000) and the catalog load is unchanged (the nine-slot chain fits: 202300 of 211000). Measure each alone on the pedal. */ 28200, 39900, 39000, 31800,
      34100, 15600, 17000, 26300, 33700, 11900, 25800, 19300,
      17100, 18300, 24800, 6800, 72700, 9500, 18500, 25300,
      7400, 13500, 39700, 26300, 21300, 12700, 7200, 20500,
@@ -24,14 +24,6 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      24700, 21700, 10300, 22600, 53300, 28000, 9700, 12600,
      7400, 15900, 39800, 17200, 16200, 13100, 12100, 43900,
      58400, 29500, 33000, 71400, 21100,
-     88000   /* KLONOS (117): NOT measured; estimated, the dearest OS mode (HB4X). The dirt path runs
-       * above the sample rate; the OS modes estimate (cycles/block): 2X 50000, 3X 58000, HB 54000 (a
-       * halfband IIR pair at 2x, proper image rejection), HB4X 88000 (the halfband pair cascaded at 4x:
-       * up 48->96->192, clip, down 192->96->48), HB+AA 66000 (HB + ADAA1 on the clippers), AA2 62000,
-       * AA3 68000, AA4 74000 (N-times interpolation + ADAA1), A2t 52000 (ADAA2 true at the sample
-       * rate), A22 70000 (2x + ADAA2 true), A3f 72000 (3x + fast ADAA3), x2f 53000 (2x + polyphase 8-tap FIR + plain clippers; the FIR replaces the cheap linear interpolation: 2 substeps x 8 taps x 64 samples ~ 2-4k cycles of MACs and delay moves, ~+3000 over 2X), pw4 55000 (2x polyphase + fast ADAA4; the four-sample moving average on both clippers ~+2000 over x2f). x2f / pw4 are cheaper than HB4X, so the dearest stays HB4X and the catalog load is unchanged. ADAA1 at Nx clips the segment
-       * mean per substep; ADAA2 true is a cubic-knee mean, dearer still. Measure each mode alone on the
-       * the slot-load meter while playing; the budget leaves room at the dearest. */
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps

@@ -132,8 +132,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,flo
  * TREBLE is an active high shelf (cut..boost). OS (p[4], added after INSTR so old
  * presets keep INSTR at p[3]) picks the dirt path's anti-aliasing (centaur_os.h):
  * 0 = STOCK (the original 48k path with ADAA1, the default and the sound of every
- * preset made before this option existed); 1 = 2X, 2 = 3X (linear interpolation,
- * plain clippers); 3 = HB, 4 = HB4X (halfband pairs at 2x / cascaded at 4x);
+ * preset made before this option existed); 1 = x2f, 2 = pw4 -- KLONOS's FIR modes,
+ * folded into HORSE 2026-12-28 (the 2x polyphase 8-tap FIR pair, pre-add-folded over
+ * a ring buffer, centaur_fir8_pair; x2f plain clippers, pw4 fast ADAA4);
+ * 3 = HB, 4 = HB4X (halfband pairs at 2x / cascaded at 4x);
  * 5 = HB+AA (ADAA1 on the HB clippers); 6/7/8 = AA2/AA3/AA4 (N-times interpolation
  * with ADAA1); 9 = A2t (ADAA2 true, no interpolation); 10 = A22 (2x + ADAA2 true);
  * 11 = A3f (3x + fast ADAA3); 12..15 = OSFIR polyphase-FIR oversampling (horse_os_fir.h,
@@ -142,7 +144,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,flo
  * instead of the halfband / linear-interpolation paths. The 2x pair is a true halfband filter
  * (odd N: alternate taps exact zeros -> the odd outputs are a pure scaled delay, the even ones
  * a pre-add-folded symmetric arm) over power-of-2 ring buffers. Their state (FrostHorseOsFir) lives in
- * the slot's modulation workspace, reached through s->osfir (set by frost_instance_init_workspace). */
+ * the slot's modulation workspace, reached through s->osfir (set by frost_instance_init_workspace).
+ * The old 2X/3X linear-interpolation modes are gone (2026-12-28): their slots carry x2f / pw4,
+ * and the last interpolation substep of every N-times mode lands on t = 1 exactly (u = d bit
+ * for bit), so the loops clip d directly instead of interpolating it -- one interpolation
+ * less per sample, bit for bit. */
 typedef struct {float drive,clean,dirty,tone,level;unsigned n;float inv;unsigned os;} FrostKlonCoef;
 static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c,const float *p)
 {
@@ -151,17 +157,19 @@ static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c,con
     c->tone=(2.2f*tr-1.0f)*0.8f;c->level=frost_level(p[2]);
     unsigned os=(unsigned)(p[4]+0.5f);if(os>15u)os=15u;   /* the OS switch is stepped 0..15 */
     c->os=os;
-    unsigned n=1u;
-    if(os==1u||os==6u||os==10u)n=2u;
-    else if(os==2u||os==7u||os==11u)n=3u;
+    unsigned n=1u;   /* the interpolation modes' oversampling rate (x2f/pw4 fold: no loop) */
+    if(os==6u||os==10u)n=2u;
+    else if(os==7u||os==11u)n=3u;
     else if(os==8u)n=4u;
     c->n=n;c->inv=1.0f/(float)n;
 }
 /* HORSE oversampling state (z[12..23], one mode at a time): [12] the interpolation history
- * (2X/3X/AA/A22/A3f) and the HB4X stage-1 filter state; [13..15] the HB2x up-filter and
+ * (AA/A22/A3f) and the HB4X stage-1 filter state; [13..15] the HB2x up-filter and
  * [16..18] its down-filter (HB/HB+AA); [12..23] the HB4X cascade, four 3-float stages
  * (48->96->192 up, clip, 192->96->48 down); [13]/[14] the ADAA2 true clipper previous
  * inputs (A2t/A22); [13..14]/[15..16] the fast ADAA3 clipper previous inputs (A3f).
+ * x2f/pw4 (OS 1/2): [12..15] the 4-float FIR ring and [16] its write index
+ * (centaur_fir8_pair); [17..19]/[20..22] the fast ADAA4 clipper previous inputs (pw4).
  * ADAA1 reuses the stock clipper state z[6]/z[8] at the running rate. */
 static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float x,const FrostKlonCoef *c)
 {
@@ -171,6 +179,16 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
         /* STOCK: the original 48k dirt path, ADAA1 on both clippers. */
         d=6.0f*frost_soft_clip_aa(&s->z[6],d*(1.0f/6.0f));
         d=0.35f*frost_germanium_clip_aa(&s->z[8],d*(1.0f/0.35f))*2.2f;
+    }else if(c->os==1u||c->os==2u){
+        /* x2f / pw4 (KLONOS's FIR modes, folded into HORSE 2026-12-28): the 2x polyphase
+         * 8-tap FIR pair, pre-add-folded over a 4-float ring (centaur_fir8_pair: four muls
+         * and seven adds per sample instead of two 8-tap dots -- the same filter), plain
+         * (x2f) / fast-ADAA4 (pw4) clippers at 96 kHz, box-average decimation. The ring
+         * z[12..15] + its write index z[16]; pw4's ADAA4 previous inputs z[17..19]/z[20..22]. */
+        centaur_fir8_pair(&s->z[12],&s->z[16],d,&u,&v);
+        if(c->os==2u){u=centaur_clip_w4(&s->z[17],&s->z[20],u);v=centaur_clip_w4(&s->z[17],&s->z[20],v);}
+        else{u=centaur_clip(u);v=centaur_clip(v);}
+        d=0.5f*(u+v);
     }else if(c->os==3u||c->os==5u){
         /* HB / HB+AA: the halfband pair at 2x (centaur_os.h). The up-filter halves the baseband
          * (DC gain 1); x2 restores the level so the clipper sees the full drive and loudness matches. */
@@ -194,40 +212,44 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
         float f0=centaur_hb(&s->z[21],e0),f1=centaur_hb(&s->z[21],e1);
         d=0.5f*(f0+f1);
     }else if(c->os==6u||c->os==7u||c->os==8u){
-        /* AA2 / AA3 / AA4: N-times linear interpolation with ADAA1. */
+        /* AA2 / AA3 / AA4: N-times linear interpolation with ADAA1. The last substep lands
+         * on t = 1 exactly (u = d bit for bit): clip d directly, one interpolation less. */
         prev=s->z[12];s->z[12]=d;
         acc=0.0f;
-        for(i=0;i<c->n;++i){
+        for(i=0;i+1u<c->n;++i){
             t=c->inv*(float)(i+1);
             u=prev*(1.0f-t)+d*t;
             u=centaur_clip_aa(&s->z[6],&s->z[8],u);
             acc+=u;
         }
+        u=centaur_clip_aa(&s->z[6],&s->z[8],d);
+        acc+=u;
         d=acc*c->inv;
     }else if(c->os==9u){
         /* A2t: no interpolation; ADAA2 true on both clippers. */
         d=centaur_clip_adaa2(&s->z[13],&s->z[14],d);
     }else if(c->os==10u){
-        /* A22: 2x linear interpolation with ADAA2 true. */
+        /* A22: 2x linear interpolation with ADAA2 true. The last substep is u = d exactly
+         * (t = 1): clip d directly, one interpolation less. */
         prev=s->z[12];s->z[12]=d;
-        acc=0.0f;
-        for(i=0;i<2u;++i){
-            t=0.5f*(float)(i+1);
-            u=prev*(1.0f-t)+d*t;
-            u=centaur_clip_adaa2(&s->z[13],&s->z[14],u);
-            acc+=u;
-        }
-        d=acc*0.5f;
+        t=0.5f;
+        u=prev*(1.0f-t)+d*t;
+        u=centaur_clip_adaa2(&s->z[13],&s->z[14],u);
+        d=(u+centaur_clip_adaa2(&s->z[13],&s->z[14],d))*0.5f;
     }else if(c->os==11u){
-        /* A3f: 3x linear interpolation with fast ADAA3. */
+        /* A3f: 3x linear interpolation with fast ADAA3. The last substep is u = d exactly
+         * (t = 1): clip d directly, one interpolation less. */
         prev=s->z[12];s->z[12]=d;
-        acc=0.0f;
-        for(i=0;i<3u;++i){
-            t=(1.0f/3.0f)*(float)(i+1);
-            u=prev*(1.0f-t)+d*t;
-            u=centaur_clip_aa3(&s->z[13],&s->z[15],u);
-            acc+=u;
-        }
+        t=(1.0f/3.0f);
+        u=prev*(1.0f-t)+d*t;
+        u=centaur_clip_aa3(&s->z[13],&s->z[15],u);
+        acc=u;
+        t=(1.0f/3.0f)*2.0f;
+        u=prev*(1.0f-t)+d*t;
+        u=centaur_clip_aa3(&s->z[13],&s->z[15],u);
+        acc+=u;
+        u=centaur_clip_aa3(&s->z[13],&s->z[15],d);
+        acc+=u;
         d=acc*(1.0f/3.0f);
     }else if(c->os>=12u){
         /* OSFIR (12..15): polyphase-FIR oversampling (horse_os_fir.h). 12 = 2X_16 (halfband 15t),
@@ -238,17 +260,6 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
          * by frost_instance_init_workspace); the ADAA1 clipper state z[6]/z[8] is the centaur_clip_aa
          * previous-input holder. */
         d=horse_osfir(s->osfir,d,c->os-12u,1,&s->z[6],&s->z[8]);
-    }else{
-        /* 2X / 3X: linear interpolation up, plain clippers, box-average down. */
-        prev=s->z[12];s->z[12]=d;
-        acc=0.0f;
-        for(i=0;i<c->n;++i){
-            t=c->inv*(float)(i+1);
-            u=prev*(1.0f-t)+d*t;
-            u=centaur_clip(u);
-            acc+=u;
-        }
-        d=acc*c->inv;
     }
     d=frost_lp(&s->z[1],d,frost_onepole(4500.0f));
     sum=x*c->clean+d*c->dirty;

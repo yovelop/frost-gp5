@@ -557,8 +557,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 |---|---|
 | SCREAM | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 MODEL** (CLASSIC / BRIGHT); **4 INSTR** (GTR / BASS) |
 | BLUESY | **0 GAIN** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS) |
-| HORSE | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100); **3 INSTR** (GTR / BASS); **4 OS** (STOCK / 2X / 3X / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f) |
-| KLONOS | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100); **3 OS** (2X / 3X / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f / x2f / pw4); **4 INSTR** (GTR / BASS) |
+| HORSE | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100); **3 INSTR** (GTR / BASS); **4 OS** (STOCK / x2f / pw4 / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f / 2XF16 / 2XF96 / 1.5XF32 / 1.5XF64) |
 | BREAK | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 MODE** (OD / BOOST / DIST); **4 INSTR** (GTR / BASS) |
 | OBSESS | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 PEAK** (LP / HP); **4 INSTR** (GTR / BASS) |
 | YELLOW | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS) |

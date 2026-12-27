@@ -8,6 +8,23 @@
 #endif
 static int preset_finite(float value)
 {union {float f;uint32_t u;} v;v.f=value;return (v.u&0x7f800000u)!=0x7f800000u;}
+/* KLONOS (117) folded into HORSE (2026-12-28): its modes live in HORSE's OS switch now --
+ * OS 1 = x2f, 2 = pw4 (the folded FIR modes), 3..11 shifted by one (HB..A3f). Old KLONOS
+ * presets load as HORSE: the type, the OS/INSTR order restored (HORSE keeps INSTR at p[3],
+ * OS at p[4]), and the OS values remapped (2X -> x2f, 3X -> pw4, the rest shifted). */
+#define FROST_KLONOS_RETIRED 117u
+static const unsigned char frost_klonos_os_map[13]={1,2,3,4,5,6,7,8,9,10,11,1,2};
+static void preset_fold_klonos(FrostPreset *p)
+{
+    unsigned i,v;float instr,os;
+    for(i=0;i<FROST_SLOTS;++i)if(p->types[i]==FROST_KLONOS_RETIRED){
+        p->types[i]=FROST_KLON;
+        instr=p->parameters[i][4];os=p->parameters[i][3];
+        p->parameters[i][3]=instr;p->parameters[i][4]=os;
+        v=(unsigned)(os+0.5f);if(v>12u)v=12u;
+        p->parameters[i][4]=(float)frost_klonos_os_map[v];
+    }
+}
 static int preset_valid(const FrostChain *s,const FrostPreset *p)
 {
     unsigned i,j,mask=0,ir=0,delay=0,mod=0,reverb=0;FROST_ANTDLY_DECL
@@ -76,12 +93,14 @@ int frost_chain_capture_preset(const FrostChain *s,FrostPreset *out)
 }
 FROST_RECALL_VALIDATE_RAM int frost_chain_request_preset(FrostChain *s,const FrostPreset *p)
 {
-    unsigned i;if(!p || s->transition || !preset_valid(s,p))return 0;
+    unsigned i;FrostPreset r;if(!p || s->transition)return 0;
+    r=*p;preset_fold_klonos(&r);   /* KLONOS presets fold into HORSE before validation */
+    if(!preset_valid(s,&r))return 0;
     /* Copy before publishing the transition. Self-copy of owned pending data
      * is allowed for a future bounded transport, but never alias live fields. */
-    if(p!=&s->pending_preset)s->pending_preset=*p;
-    for(i=0;i<FROST_SLOTS;++i){s->pending_types[i]=p->types[i];s->pending_order[i]=p->order[i];}
-    s->pending_pre_count=p->pre_count;s->pending_preset_active=1;
+    if(p!=&s->pending_preset)s->pending_preset=r;
+    for(i=0;i<FROST_SLOTS;++i){s->pending_types[i]=r.types[i];s->pending_order[i]=r.order[i];}
+    s->pending_pre_count=r.pre_count;s->pending_preset_active=1;
     s->pending_policy_slot=FROST_SLOTS;
     s->fade_position=0;s->transition=FROST_ROUTE_OUT;return 1;
 }

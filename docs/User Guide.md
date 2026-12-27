@@ -627,27 +627,28 @@ brighter voice with more bass; the three modes are loudness-matched.
 It has its own small state (no workspace), so it can sit in the same
 chain as a delay or reverb.
 
-**KLONOS** (OVERDRIVE, OVERSAMPLED CENTAUR) is a Centaur-style transparent
-boost whose dirt path runs above the sample rate instead of at the sample
-rate. **GAIN** turns the clean boost into overdrive (the clean guitar always
-stays under it), **TREBLE** is the treble of the drive, **OUTPUT** is the
-output level (50 = unity) and **OS** picks the dirt path's anti-aliasing:
-**2X** / **3X** interpolate the drive up and box-average the clipped result
-back down (2X costs less DSP, 3X is smoother; the interpolation softens the
-top octave), **HB** / **HB4X** run it through a halfband IIR pair at 2x /
-cascaded at 4x (proper image rejection and anti-alias, no interpolation
-smear), **HB+AA** adds ADAA1 to the HB clippers, **AA2** / **AA3** / **AA4**
-keep the cheap N-times interpolation but clip with ADAA1, **A2t** clips at
-the sample rate with ADAA2 true (a cubic-knee segment mean, no interpolation),
-**A22** uses 2x interpolation with ADAA2 true, **A3f** uses 3x
-interpolation with fast ADAA3 (a simplified ADAA3), **x2f** uses 2x polyphase
-8-tap FIR interpolation (proper image rejection, r8brain-class) with plain
-clippers, and **pw4** adds fast ADAA4 (the soft clip of the four-sample
-moving average) to the x2f path -- the cleanest oversampled path on the fold
-metric. It has its own small state (no workspace). **HORSE** has the same OS
-switch: **STOCK** (the default) is its original 48k path with ADAA1 -- the
-sound of every preset made before this option existed -- and the other eleven
-values are KLONOS's modes; x2f and pw4 are KLONOS-only for now.
+**HORSE** (OVERDRIVE, GOLDEN HORSE OD) is a Centaur-style transparent boost
+whose dirt path can run above the sample rate. **GAIN** turns the clean boost
+into overdrive (the clean guitar always stays under it), **TREBLE** is the
+treble of the drive, **OUTPUT** is the output level (50 = unity), **INSTR**
+voices it for guitar or bass and **OS** picks the dirt path's anti-aliasing:
+**STOCK** (the default) is its original 48k path with ADAA1 -- the sound of
+every preset made before this option existed; **x2f** / **pw4** run it through
+a 2x polyphase 8-tap FIR pair with proper image rejection (r8brain-class):
+x2f clips plain, **pw4** adds fast ADAA4 (the soft clip of the four-sample
+moving average) -- the cleanest oversampled path; **HB** / **HB4X** run it
+through a halfband IIR pair at 2x / cascaded at 4x (proper image rejection,
+no interpolation smear); **HB+AA** adds ADAA1 to the HB clippers; **AA2** /
+**AA3** / **AA4** clip with ADAA1 at N-times interpolation; **A2t** clips at
+the sample rate with ADAA2 true (a cubic-knee segment mean); **A22** uses 2x
+interpolation with ADAA2 true; **A3f** uses 3x interpolation with fast ADAA3
+(a simplified ADAA3); **2XF16** / **2XF96** oversample at 96 kHz through a
+true halfband polyphase-FIR pair (15 / 95 taps over ring buffers) and
+**1.5XF32** / **1.5XF64** at 72 kHz (32 / 64 taps), all with ADAA1 clippers --
+proper FIR image rejection. It has its own small state, and the OSFIR modes
+use the slot's modulation workspace for their filter state. Presets made when
+KLONOS was its own effect load as HORSE: its modes live in OS now (2X and 3X
+became x2f and pw4).
 
 **BASSDRV** (OVERDRIVE) is adapted from Airwindows BassDrive: a bass
 overdrive that splits the signal into four bands, drives each on its own
@@ -964,7 +965,7 @@ was. **BASS** voices it for a 4- or 5-string bass: the low end below the
 crossover goes around the effect clean, so the low B and E stay solid and in
 tune, and only the mids and highs are driven, filtered or modulated.
 
-- **Overdrives, distortions and fuzzes** (SCREAM, BLUESY, HORSE, KLONOS, BREAK,
+- **Overdrives, distortions and fuzzes** (SCREAM, BLUESY, HORSE, BREAK,
   OBSESS, MOUSE, PLUS, FACE, BIG PI, YELLOW, MEGA, SAW, BLAST, CLIPPER,
   OCTAVIA, CLEARDRV): the drive works above about 160 to 200 Hz and the clean
   lows are mixed back under it at the effect's LEVEL. The fuzzes and high-gain

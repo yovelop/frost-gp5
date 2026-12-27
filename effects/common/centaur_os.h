@@ -1,12 +1,16 @@
 #ifndef FROST_CENTAUR_OS_H
 #define FROST_CENTAUR_OS_H
 /* Shared anti-aliasing machinery for the Centaur-style dirt paths run above the sample rate
- * (KLONOS effects/klonos and HORSE effects/drives klon). Both models clip with the same two
- * stages (soft silicon then germanium diodes); the OS selector picks how the dirt path runs
- * above the sample rate. Values are normalized: 1.0 ~ a hot pickup peak.
+ * (HORSE effects/drives klon; KLONOS folded into HORSE 2026-12-28, its modes live there now).
+ * Both clip with the same two stages (soft silicon then germanium diodes); the OS selector
+ * picks how the dirt path runs above the sample rate. Values are normalized:
+ * 1.0 ~ a hot pickup peak.
  *
- * OS modes (the pedal's OS switch, stepped):
- *   2X / 3X   linear interpolation up, plain clippers, box-average down (the cheap path)
+ * OS modes (HORSE's OS switch, stepped):
+ *   x2f / pw4  2x polyphase 8-tap FIR interpolation (proper image rejection, r8brain-class)
+ *              via centaur_fir8_pair: the symmetric filter's two polyphase arms share one
+ *              pre-add-folded computation over a 4-float ring buffer (4 muls + 7 adds per
+ *              input sample instead of two 8-tap dots); x2f clips plain, pw4 with fast ADAA4
  *   HB        zero-stuff up through a halfband IIR pair at 2x, plain clippers, halfband down
  *   HB4X      the same halfband pair cascaded at 4x (two 2x stages: 48->96->192 and back)
  *   HB+AA     the HB path with ADAA1 on both clippers
@@ -15,11 +19,8 @@
  *   A22       2x interpolation with ADAA2 true on both clippers
  *   A3f       3x interpolation with fast ADAA3 (a simplified ADAA3: the soft clip of the
  *             three-sample moving average) on both clippers
- *   x2f       2x polyphase 8-tap FIR interpolation (proper image rejection, r8brain-class)
- *             with plain clippers
- *   pw4       the x2f path with fast ADAA4 (the soft clip of the four-sample moving
- *             average) on both clippers -- the cleanest oversampled path
- * HORSE additionally has OS 0 = STOCK: its own 48k path with ADAA1, unchanged.
+ * HORSE additionally has OS 0 = STOCK: its own 48k path with ADAA1, unchanged, and
+ * OS 12..15 = the OSFIR modes (effects/common/horse_os_fir.h).
  *
  * State (float slots, per instance; the caller passes the right pointers):
  *   halfband up/down: 3 floats each (transposed DF-II)
@@ -27,7 +28,7 @@
  *   ADAA2 true: 1 float per clipper (previous input)     -> centaur_adaa2_clip
  *   fast ADAA3: 2 floats per clipper (two previous inputs) -> centaur_*_clip_aa3
  *   fast ADAA4: 3 floats per clipper (three previous inputs) -> centaur_*_clip_w4
- *   polyphase FIR: 8 floats (the 8-tap delay)             -> centaur_fir8
+ *   polyphase FIR: 4 floats (the ring) + 1 float (the write index) -> centaur_fir8_pair
  *   interpolation history: 1 float (previous sample)
  */
 #include "../common/frost_dsp.h"
@@ -57,7 +58,7 @@ static inline __attribute__((always_inline)) float centaur_hb(float *z,float x)
 }
 
 /* The Centaur's two clipper stages (soft silicon then germanium diodes), as in drives.c klon.
- * Plain (the 2X/3X/HB/HB4X dirt paths) or with ADAA1 (HB+AA, AA2/AA3/AA4): the antiderivative
+ * Plain (the x2f/HB/HB4X dirt paths) or with ADAA1 (HB+AA, AA2/AA3/AA4): the antiderivative
  * clips the segment mean between consecutive inputs, cutting fold-back at the cost of state and
  * a gentle top-octave roll-off. */
 static inline __attribute__((always_inline)) float centaur_clip(float u)
@@ -149,23 +150,36 @@ static inline __attribute__((always_inline)) float centaur_clip_w4(float *zs,flo
     return 0.35f*centaur_germanium_clip_w4(zg,v*(1.0f/0.35f))*2.2f;
 }
 
-/* 8-tap hamming-windowed sinc, cutoff pi/2 at 96 kHz (preserves 0..24 kHz, rejects the
- * 48..96 kHz images): the proper 2x interpolation filter for x2f / pw4 (r8brain-class
- * polyphase, zero-stuff then convolve). centaur_fir8 pushes x into the 8-float delay and
- * returns the filtered output; the 2x upsample pushes the real sample then a zero. */
-#define FROST_CENTAUR_POLY8_0 (-0.010289329f)
-#define FROST_CENTAUR_POLY8_1 (-0.045591062f)
-#define FROST_CENTAUR_POLY8_2 ( 0.192775618f)
-#define FROST_CENTAUR_POLY8_3 ( 0.859303018f)
-#define FROST_CENTAUR_POLY8_4 ( 0.859303018f)
-#define FROST_CENTAUR_POLY8_5 ( 0.192775618f)
-#define FROST_CENTAUR_POLY8_6 (-0.045591062f)
-#define FROST_CENTAUR_POLY8_7 (-0.010289329f)
-static inline __attribute__((always_inline)) float centaur_fir8(float *d,float x)
+/* The 8-tap hamming-windowed sinc interpolation filter (cutoff pi/2 at 96 kHz: preserves
+ * 0..24 kHz, rejects the 48..96 kHz images), symmetric h[k] = h[7-k]:
+ *   h = [-0.010289329, -0.045591062, 0.192775618, 0.859303018,
+ *         0.859303018, 0.192775618, -0.045591062, -0.010289329]   (sum 1.9924 ~ 2: the
+ *   interpolation gain; zero-stuffing halves the level, so the clipper still sees full drive).
+ * centaur_fir8_pair is the pre-add-folded 2x polyphase pair (x2f / pw4): zero-stuff then
+ * convolve splits into the two polyphase arms -- the even arm (the real sample) reads the
+ * even taps h0, h2, h4, h6, the odd arm (the zero-stuffed substep) the odd taps h1, h3, h5, h7,
+ * which the symmetry makes the even taps reversed. With s1 = x0+x3, s2 = x1+x2, d1 = x0-x3,
+ * d2 = x1-x2 over the current and past samples x0..x3, both arms share
+ *   A = P*s1 + Q*s2  (P = (h0+h6)/2, Q = (h2+h4)/2)   and   B = R*d1 + T*d2  (R = (h0-h6)/2,
+ *   T = (h2-h4)/2):  u = A+B, v = A-B. Four muls and seven adds per input sample instead of
+ * two 8-tap dots (16 muls, 14 adds) and eight delay shifts -- the same filter, the same
+ * response, verified against the unfolded dots to float rounding (max diff 6e-8). The delay
+ * is a 4-float ring buffer (mask wrap): d[w] takes x, *idx is the next write index (a float
+ * holding 0..3); x0 = d[w], x1 = d[(w+3)&3], x2 = d[(w+2)&3], x3 = d[(w+1)&3]. */
+#define FROST_CENTAUR_P8_A (-0.027940197f)   /* (h0+h6)/2 */
+#define FROST_CENTAUR_P8_B (0.5260393f)      /* (h2+h4)/2 */
+#define FROST_CENTAUR_P8_C (0.017650867f)    /* (h0-h6)/2 */
+#define FROST_CENTAUR_P8_D (-0.3332637f)     /* (h2-h4)/2 */
+static inline __attribute__((always_inline)) void centaur_fir8_pair(float *d,float *idx,float x,float *u,float *v)
 {
-    d[7]=d[6];d[6]=d[5];d[5]=d[4];d[4]=d[3];d[3]=d[2];d[2]=d[1];d[1]=d[0];d[0]=x;
-    return FROST_CENTAUR_POLY8_0*d[0]+FROST_CENTAUR_POLY8_1*d[1]+FROST_CENTAUR_POLY8_2*d[2]
-          +FROST_CENTAUR_POLY8_3*d[3]+FROST_CENTAUR_POLY8_4*d[4]+FROST_CENTAUR_POLY8_5*d[5]
-          +FROST_CENTAUR_POLY8_6*d[6]+FROST_CENTAUR_POLY8_7*d[7];
+    const unsigned w=(unsigned)*idx;
+    d[w&3u]=x;
+    *idx=(float)((w+1u)&3u);
+    const float x0=d[w&3u],x1=d[(w+3u)&3u],x2=d[(w+2u)&3u],x3=d[(w+1u)&3u];
+    const float s1=x0+x3,s2=x1+x2,t1=x0-x3,t2=x1-x2;
+    const float a=FROST_CENTAUR_P8_A*s1+FROST_CENTAUR_P8_B*s2;
+    const float b=FROST_CENTAUR_P8_C*t1+FROST_CENTAUR_P8_D*t2;
+    *u=a+b;   /* the even substep: the real sample, filtered up */
+    *v=a-b;   /* the odd substep: the zero-stuffed one */
 }
 #endif

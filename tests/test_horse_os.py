@@ -1,7 +1,11 @@
-"""HORSE (11): the Golden Horse OD gains an OS switch (effects/drives klon, effects/common/centaur_os.h).
+"""HORSE (11): the Golden Horse OD's OS switch (effects/drives klon, effects/common/centaur_os.h).
 STOCK (0) is its original 48k path with ADAA1 -- bit for bit the dirt path of every release before
-this option existed, and the default, so every older preset keeps its sound; 1..11 are KLONOS's modes
-(2X/3X interpolate, HB/HB4X halfband, HB+AA/AA2/AA3/AA4 ADAA1, A2t/A22 ADAA2 true, A3f fast ADAA3);
+this option existed, and the default, so every older preset keeps its sound. x2f (1) and pw4 (2) are
+KLONOS's FIR modes, folded into HORSE 2026-12-28 (the 2x polyphase 8-tap FIR pair, pre-add-folded
+over a ring buffer, centaur_fir8_pair; x2f plain clippers, pw4 fast ADAA4 -- the four-sample window);
+3..11 are the centaur modes (HB/HB4X halfband, HB+AA/AA2/AA3/AA4 ADAA1, A2t/A22 ADAA2 true,
+A3f fast ADAA3 -- the old 2X/3X slots carried them before; the last interpolation substep of every
+N-times mode lands on t = 1 exactly, so the loops clip d directly, bit for bit);
 12..15 are the OSFIR polyphase-FIR oversampling modes (effects/common/horse_os_fir.h): 2X_16 / 2X_96
 (96 kHz, halfband 15/95t over ring buffers), 15X_32 / 15X_64 (72 kHz, 32/64t), ADAA1 clippers --
 proper FIR image rejection. Their state lives in the slot's modulation workspace. Through the real
@@ -9,9 +13,12 @@ registry and its block entry (tests/new_effects_host.c). Host evidence only; the
 load_costs.h is an estimate until the pedal measures it."""
 import ctypes as ct,math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
-from test_klonos import noise
 GAIN,TREBLE,OUTPUT,INSTR,OS=range(5)
-NOS=16   # the OS switch is stepped 0..15 (STOCK, KLONOS's eleven, and the four OSFIR modes)
+NOS=16   # the OS switch is stepped 0..15 (STOCK, x2f/pw4, the centaur modes, the four OSFIR modes)
+def noise(n,a=.3,seed=1):
+    out=[];s=seed
+    for _ in range(n):s=(s*1103515245+12345)&0x7fffffff;out.append(a*(s/0x3fffffff-1.))
+    return out
 class HorseOsTests(Probe,unittest.TestCase):
     TYPE=11;NAME='horse_os'
     # one set per OS mode, for the parity checks (STOCK via the defaults)
@@ -43,13 +50,13 @@ class HorseOsTests(Probe,unittest.TestCase):
         self.assertGreater(rms(y),.01)
         self.assertEqual(self.render([0.]*FS,{GAIN:100.}),[0.]*FS)
     def test_every_os_mode_drives(self):
-        """All twelve OS values (STOCK plus KLONOS's eleven) drive: a note at GAIN 70 comes out audible."""
+        """All sixteen OS values (STOCK, x2f/pw4, the centaur modes, the OSFIR modes) drive: a note at GAIN 70 comes out audible."""
         x=sine(440,FS,.2)
         for m in range(NOS):
             y=self.render(x,{GAIN:70.,OS:float(m)})[FS//4:]
             self.assertGreater(rms(y),.01,m)
     def test_os_modes_are_distinct(self):
-        """The twelve dirt paths are not bit for bit: STOCK and every oversampled mode differ."""
+        """The sixteen dirt paths are not bit for bit: STOCK and every oversampled mode differ."""
         x=sine(440,FS//2,.2)
         outs=[self.render(x,{GAIN:70.,OS:float(m)}) for m in range(NOS)]
         for a in range(NOS):
