@@ -123,6 +123,7 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
     switch(type){
     case FROST_IR:return FROST_WORKSPACE_IR;
     case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_PITCHDLY:case FROST_HAVOC:case FROST_GRAIN:case FROST_PAD:return FROST_WORKSPACE_DELAY;
+    case FROST_KLON:   /* HORSE: the OSFIR oversampling state (OS 12..15) lives in the modulation workspace (FrostDrive.osfir) */
     case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_DROP:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:
     case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:
         return FROST_WORKSPACE_MODULATION;

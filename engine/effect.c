@@ -6,6 +6,7 @@
 #include "../effects/eq/eq.h"
 #include "../effects/chorus/chorus.h"
 #include "../effects/flanger/flanger.h"
+#include "../effects/common/horse_os_fir.h"
 
 static void gain_reset(FrostEffectState *s) { frost_gainboost_reset(&s->gainboost); }
 static void gate_reset(FrostEffectState *s)
@@ -845,7 +846,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
         sizeof(FrostReverbWorkspace *),sizeof(FrostReverbWorkspace),reverb_reset,reverb_sample),
     FROST_LIB_ENTRY(FROST_TS,"SCREAM",0,FROST_LIB_TS,0,ts,sizeof(FrostDrive),0),
     FROST_LIB_ENTRY(FROST_BD2,"BLUESY",0,FROST_LIB_BD2,0,bd2,sizeof(FrostDrive),0),
-    FROST_LIB_ENTRY(FROST_KLON,"HORSE",0,FROST_LIB_KLON,0,klon,sizeof(FrostDrive),0),
+    FROST_LIB_ENTRY(FROST_KLON,"HORSE",0,FROST_LIB_KLON,0,klon,sizeof(FrostDrive),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_BLUESBREAKER,"BREAK",0,FROST_LIB_BLUESBREAKER,0,bluesbreaker,sizeof(FrostDrive),0),
     FROST_LIB_ENTRY(FROST_OCD,"OBSESS",0,FROST_LIB_OCD,0,ocd,sizeof(FrostDrive),0),
     FROST_LIB_ENTRY(FROST_DS1,"ORANGE",0,FROST_LIB_DS1,0,ds1,sizeof(FrostDrive),0),
@@ -987,6 +988,7 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,voi
     else if(d && type==FROST_POG){s->state.octave.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_DROP){s->state.drop.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_NAM){s->state.nam.ring=(FrostModulation *)workspace;d->reset(&s->state);}
+    else if(d && type==FROST_KLON){s->state.drive.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.drive.osfir);d->reset(&s->state);}   /* HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace, via FrostDrive.osfir */
     else if(d && frost_type_is_modulation(type) && type!=FROST_CHORUS && type!=FROST_FLANGER){s->state.mod.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d)d->reset(&s->state);
 }
@@ -1003,6 +1005,7 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_POG:return s->state.octave.ring;
     case FROST_DROP:return s->state.drop.ring;
     case FROST_NAM:return s->state.nam.ring;
+    case FROST_KLON:return s->state.drive.osfir;   /* HORSE: the OSFIR oversampling state in the modulation workspace */
     case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:return s->state.mod.ring;
     case FROST_REVERB:return s->state.reverb;
     case FROST_RV6:case FROST_SPRING:return s->state.reverb_model.ws;

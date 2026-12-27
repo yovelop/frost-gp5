@@ -1,14 +1,17 @@
 """HORSE (11): the Golden Horse OD gains an OS switch (effects/drives klon, effects/common/centaur_os.h).
 STOCK (0) is its original 48k path with ADAA1 -- bit for bit the dirt path of every release before
-this option existed, and the default, so every older preset keeps its sound; the other eleven values
-are KLONOS's modes (2X/3X interpolate, HB/HB4X halfband, HB+AA/AA2/AA3/AA4 ADAA1, A2t/A22 ADAA2
-true, A3f fast ADAA3). Through the real registry and its block entry (tests/new_effects_host.c).
-Host evidence only; the DSP cost in load_costs.h is an estimate until the pedal measures it."""
+this option existed, and the default, so every older preset keeps its sound; 1..11 are KLONOS's modes
+(2X/3X interpolate, HB/HB4X halfband, HB+AA/AA2/AA3/AA4 ADAA1, A2t/A22 ADAA2 true, A3f fast ADAA3);
+12..15 are the OSFIR polyphase-FIR oversampling modes (effects/common/horse_os_fir.h): 2X_16 / 2X_96
+(96 kHz, halfband 15/95t over ring buffers), 15X_32 / 15X_64 (72 kHz, 32/64t), ADAA1 clippers --
+proper FIR image rejection. Their state lives in the slot's modulation workspace. Through the real
+registry and its block entry (tests/new_effects_host.c). Host evidence only; the DSP cost in
+load_costs.h is an estimate until the pedal measures it."""
 import ctypes as ct,math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
 from test_klonos import noise
 GAIN,TREBLE,OUTPUT,INSTR,OS=range(5)
-NOS=12   # the OS switch is stepped 0..11 (STOCK plus KLONOS's eleven modes)
+NOS=16   # the OS switch is stepped 0..15 (STOCK, KLONOS's eleven, and the four OSFIR modes)
 class HorseOsTests(Probe,unittest.TestCase):
     TYPE=11;NAME='horse_os'
     # one set per OS mode, for the parity checks (STOCK via the defaults)
@@ -16,12 +19,13 @@ class HorseOsTests(Probe,unittest.TestCase):
           {OS:2.,GAIN:70.,TREBLE:60.},{OS:3.,GAIN:80.,OUTPUT:70.},{OS:4.,GAIN:70.,INSTR:1.},
           {OS:5.,GAIN:75.},{OS:6.,GAIN:80.,OUTPUT:70.},{OS:7.,GAIN:70.,TREBLE:60.},
           {OS:8.,GAIN:70.,TREBLE:60.},{OS:9.,GAIN:80.,OUTPUT:70.},{OS:10.,GAIN:70.,INSTR:1.},
-          {OS:11.,GAIN:70.,TREBLE:60.}]
+          {OS:11.,GAIN:70.,TREBLE:60.},{OS:12.,GAIN:70.,TREBLE:60.},{OS:13.,GAIN:80.,OUTPUT:70.},
+          {OS:14.,GAIN:75.},{OS:15.,GAIN:70.,INSTR:1.}]
     def test_registry(self):
-        self.check_registry(b'HORSE',['GAIN','TREBLE','OUTPUT','INSTR','OS'],'OVERDRIVE',workspace=False)
+        self.check_registry(b'HORSE',['GAIN','TREBLE','OUTPUT','INSTR','OS'],'OVERDRIVE',workspace=True)
         self.assertEqual(self.c.lib_parameter_count(self.TYPE),5)
         self.c.lib_bound.restype=ct.c_float
-        for p,(lo,hi,init) in enumerate([(0.,100.,30.),(0.,100.,50.),(0.,100.,50.),(0.,1.,0.),(0.,11.,0.)]):
+        for p,(lo,hi,init) in enumerate([(0.,100.,30.),(0.,100.,50.),(0.,100.,50.),(0.,1.,0.),(0.,15.,0.)]):
             self.assertEqual([self.c.lib_bound(self.TYPE,p,i) for i in range(3)],[lo,hi,init],p)
     def test_block_equals_sample(self):
         for params in self.SETS:self.check_parity(params)
