@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "../common/frost_dsp.h"
 #include "../common/centaur_os.h"
+#include "../common/horse_os_fir.h"
 #include "../common/frost_bass.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
@@ -135,14 +136,20 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,flo
  * plain clippers); 3 = HB, 4 = HB4X (halfband pairs at 2x / cascaded at 4x);
  * 5 = HB+AA (ADAA1 on the HB clippers); 6/7/8 = AA2/AA3/AA4 (N-times interpolation
  * with ADAA1); 9 = A2t (ADAA2 true, no interpolation); 10 = A22 (2x + ADAA2 true);
- * 11 = A3f (3x + fast ADAA3). */
+ * 11 = A3f (3x + fast ADAA3); 12..15 = OSFIR polyphase-FIR oversampling (horse_os_fir.h,
+ * the horse_os_fir study): 12 = 2X_16 (96 kHz, halfband 15t), 13 = 2X_96 (96 kHz, halfband
+ * 95t), 14 = 15X_32 (72 kHz, 32t), 15 = 15X_64 (72 kHz, 64t), ADAA1 clippers -- proper FIR image rejection
+ * instead of the halfband / linear-interpolation paths. The 2x pair is a true halfband filter
+ * (odd N: alternate taps exact zeros -> the odd outputs are a pure scaled delay, the even ones
+ * a pre-add-folded symmetric arm) over power-of-2 ring buffers. Their state (FrostHorseOsFir) lives in
+ * the slot's modulation workspace, reached through s->osfir (set by frost_instance_init_workspace). */
 typedef struct {float drive,clean,dirty,tone,level;unsigned n;float inv;unsigned os;} FrostKlonCoef;
 static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c,const float *p)
 {
     float t=p[0]*0.01f,tr=p[1]*0.01f;
     c->drive=1.0f+60.0f*t*t;c->clean=1.0f-0.8f*t;c->dirty=0.2f+0.8f*t;
     c->tone=(2.2f*tr-1.0f)*0.8f;c->level=frost_level(p[2]);
-    unsigned os=(unsigned)(p[4]+0.5f);if(os>11u)os=11u;   /* the OS switch is stepped 0..11 */
+    unsigned os=(unsigned)(p[4]+0.5f);if(os>15u)os=15u;   /* the OS switch is stepped 0..15 */
     c->os=os;
     unsigned n=1u;
     if(os==1u||os==6u||os==10u)n=2u;
@@ -222,6 +229,15 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
             acc+=u;
         }
         d=acc*(1.0f/3.0f);
+    }else if(c->os>=12u){
+        /* OSFIR (12..15): polyphase-FIR oversampling (horse_os_fir.h). 12 = 2X_16 (halfband 15t),
+         * 13 = 2X_96 (halfband 95t), 14 = 15X_32, 15 = 15X_64 -- proper FIR image rejection, ADAA1
+         * clippers (aa = 1: the centaur_clip_aa stage on both clippers, the research's ~8..24 dB
+         * alias drop); the 2x pair is a true halfband over ring buffers (pre-add fold + mask wrap,
+         * no memmove shifts). The state is the slot's modulation workspace (s->osfir, set + cleared
+         * by frost_instance_init_workspace); the ADAA1 clipper state z[6]/z[8] is the centaur_clip_aa
+         * previous-input holder. */
+        d=horse_osfir(s->osfir,d,c->os-12u,1,&s->z[6],&s->z[8]);
     }else{
         /* 2X / 3X: linear interpolation up, plain clippers, box-average down. */
         prev=s->z[12];s->z[12]=d;

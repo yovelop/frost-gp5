@@ -91,7 +91,7 @@ class LibraryTests(unittest.TestCase):
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})
-        self.assertEqual({t for t in range(52) if c.lib_workspace(t)==3},{6,7,CE2,MISTRESS,M117,VB2,POG,34})
+        self.assertEqual({t for t in range(52) if c.lib_workspace(t)==3},{6,7,11,CE2,MISTRESS,M117,VB2,POG,34})   # 11 HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==4},{8,RV6,SPRING})
         self.assertEqual([c.lib_category(t) for t in DRIVES],[0]*5+[1]*3)
         self.assertEqual([c.lib_category(t) for t in (DD3,DM2,RV6,SPRING,PH90,POG,DYNA,NS2,0,3,34)],[2,2,3,3,4,8,5,5,6,6,8])

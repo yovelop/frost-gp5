@@ -135,6 +135,7 @@ API int lib_block_entry_matches(unsigned type,unsigned total,unsigned seed)
     memset(&blk_ma,0,sizeof blk_ma);memset(&blk_mb,0,sizeof blk_mb);
     if(frost_type_is_delay(type)){a.delay=&blk_da;b.delay=&blk_db;}
     if(blk_mod_type(type)){a.mod.ring=&blk_ma;b.mod.ring=&blk_mb;}
+    else if(type==FROST_KLON){a.drive.osfir=(struct FrostHorseOsFir *)&blk_ma;b.drive.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace, via FrostDrive.osfir */
     d->reset(&a);d->reset(&b);
     for(j=0;j<d->parameter_count;++j)p[j]=d->parameters[j].initial;
     while(i<total){
@@ -151,7 +152,8 @@ API int lib_block_entry_matches(unsigned type,unsigned total,unsigned seed)
         for(k=0;k<n;++k)if(memcmp(&ya[k],&yb[k],sizeof(float)))return (int)(i+k);
         i+=n;
     }
-    if(blk_mod_type(type)){if(memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;b.mod.ring=a.mod.ring;}
+    if(blk_mod_type(type)||type==FROST_KLON){if(memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;
+        if(blk_mod_type(type))b.mod.ring=a.mod.ring;else b.drive.osfir=a.drive.osfir;}   /* HORSE: the OSFIR workspace contents match; align b's pointer so the slot-state memcmp below passes */
     if(memcmp(&a,&b,sizeof a) && !frost_type_is_delay(type))return 2000000000;
     if(frost_type_is_delay(type) && memcmp(&blk_da,&blk_db,sizeof blk_da))return 2000000001;
     return -1;

@@ -10,7 +10,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
       * leaves room for that. */
      2900, 6300, 4900, 9100, 11700, 21900, 17200, 20200,
-     37700, 26100, 31100, 68000, /* 11 HORSE: dearest OS mode (HB4X) estimated, NOT measured; STOCK 34600 measured 2026-12-23. OS estimates (cycles/block): STOCK 34600, 2X 40000, 3X 46000, HB 42000, HB4X 68000 (4x cascaded halfband), HB+AA 52000, AA2 48000, AA3 54000, AA4 60000, A2t 40000, A22 56000, A3f 58000. Measure each alone on the pedal. */ 28200, 39900, 39000, 31800,
+     37700, 26100, 31100, 68000, /* 11 HORSE: dearest OS mode (HB4X) estimated, NOT measured; STOCK 34600 measured 2026-12-23. OS estimates (cycles/block): STOCK 34600, 2X 40000, 3X 46000, HB 42000, HB4X 68000 (4x cascaded halfband), HB+AA 52000, AA2 48000, AA3 54000, AA4 60000, A2t 40000, A22 56000, A3f 58000. OSFIR (OS 12..15, the horse_os_fir.h cost model: base 28000 + FIR MACs x2 + adds x1 + muls x2 + clips x75/138), ADAA1 clippers: 2X_16+AA 47600, 2X_96+AA 55300, 15X_32+AA 45400, 15X_64+AA 49500. The 2x pair is now a true halfband (odd N, pre-add-folded symmetric arm over ring buffers), so every OSFIR mode sits below HB4X: the dearest OS mode stays HB4X (68000) and the catalog load is unchanged (the nine-slot chain fits: 202300 of 211000). Measure each alone on the pedal. */ 28200, 39900, 39000, 31800,
      34100, 15600, 17000, 26300, 33700, 11900, 25800, 19300,
      17100, 18300, 24800, 6800, 72700, 9500, 18500, 25300,
      7400, 13500, 39700, 26300, 21300, 12700, 7200, 20500,
