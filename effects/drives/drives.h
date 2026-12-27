@@ -7,7 +7,9 @@
  * workspace. Parameters use the library's human units (knobs 0..100). */
 #include "../common/frost_dsp.h"
 #include "../common/block.h"
-#define FROST_DRIVE_STATE 12u
+/* 2026-12-26: grown 12 -> 24 for HORSE's oversampling modes (z[12..23]); the other drive models
+ * keep z[0..11] and leave z[12..23] zeroed. FrostDrive = 140 bytes, inside the 152-byte union. */
+#define FROST_DRIVE_STATE 24u
 /* z: signal state (cleared by reset). kc/c: knob-derived values (9-slot work). */
 typedef struct { float z[FROST_DRIVE_STATE]; FrostKnobCache kc; float c[6]; } FrostDrive;
 void frost_drive_reset(FrostDrive *s);

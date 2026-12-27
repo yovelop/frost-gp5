@@ -4,7 +4,7 @@
 static FrostBlockFn bm_block(unsigned type)
 {
     switch(type){
-    case FROST_TS:return frost_ts_block;case FROST_BD2:return frost_bd2_block;case FROST_KLON:return frost_klon_block;
+    case FROST_TS:return frost_ts_block;case FROST_BD2:return frost_bd2_block;case FROST_KLON:return frost_klon_block;case FROST_KLONOS:return frost_klonos_block;
     case FROST_BLUESBREAKER:return frost_bluesbreaker_block;case FROST_OCD:return frost_ocd_block;case FROST_RAT:return frost_rat_block;
     case FROST_DISTPLUS:return frost_distplus_block;case FROST_SD1:return frost_sd1_block;case FROST_CALI_EQ:return frost_cali_eq_block;case FROST_MT2:return frost_mt2_block;case FROST_HM2:return frost_hm2_block;
     case FROST_FZ2:return frost_fz2_block;case FROST_VINTAGE_FUZZ:return frost_vintage_fuzz_block;case FROST_MUFF:return frost_muff_block;

@@ -22,6 +22,7 @@ int gp5_flash_program(uint32_t a,const uint32_t *s,unsigned n){(void)a;(void)s;(
 int gp5_flash_erase_begin(uint32_t a,uint32_t t){(void)a;(void)t;return -1;}
 int gp5_flash_program_begin(uint32_t a,const uint32_t *s,unsigned n,uint32_t t){(void)a;(void)s;(void)n;(void)t;return -1;}
 int gp5_flash_service(uint32_t t){(void)t;return 0;}
+void led_set_effect(uint32_t on){(void)on;}
 void gp5_uart0_rx_err_clear(void){}
 void gp5_uart0_rx_int_clear(void){}
 static unsigned host_backlight=100;void gp5_backlight_duty(unsigned percent){host_backlight=percent;}
@@ -37,6 +38,7 @@ API void du_init(uint32_t now){frost_dsp_usage_init(&meter,now);}
 API void du_report(const uint8_t *p,unsigned n,uint32_t now){frost_dsp_usage_report(&meter,p,n,now);}
 API unsigned du_tick(uint32_t now){return frost_dsp_usage_tick(&meter,now);}
 API const char *du_text(void){static char text[12];frost_dsp_usage_text(&meter,text);return text;}
+API unsigned du_backlight(void){return host_backlight;}
 API void du_ui_init(void)
 {
     {unsigned k;for(k=0;k<sizeof(usage_files);++k)usage_files[k]=0xff;}

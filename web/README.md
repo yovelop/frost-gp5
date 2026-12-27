@@ -2,10 +2,13 @@
 
 The user-facing guide is [Website Guide](../docs/Website%20Guide.md).
 Serve this directory over localhost or HTTPS; opening index.html as a file
-does not provide a supported Web MIDI connection.
+does not provide a supported Web MIDI connection. `python tools/serve_web.py`
+from the repository root serves it at http://localhost:8000 and opens a browser
+(pass a port to change it, --no-open to keep the browser closed).
 
 | Files | Responsibility |
 |---|---|
+| manifest.webmanifest, icon-*.png, pwa.js, pwa-worker.js | Installed app metadata, update UI and generated service worker template |
 | index.html, style.css | Page structure and approved Frost appearance |
 | studio.css | Default Frost workbench: horizontal navigation, compact chain cards and selected-block controls; reuses shared theme tokens |
 | app.js | Navigation, connection state and serialized transfers |
@@ -13,6 +16,8 @@ does not provide a supported Web MIDI connection.
 | live.js | Live chain, selected-block workbench, drawn-gear skins and preset recall/status |
 | pedal.js, store.js | USB-MIDI transport and packed pedal storage |
 | ble.js | The same editor protocol over Bluetooth LE MIDI (Web Bluetooth) |
+| value_bubble.js | The value floating over a knob or slider dragged by touch |
+| phone_menu.js, phone_sections.js, phone_keyboard.js, mobile.css, studio-phone.css | Phone layout: menu, page sections and room for the on-screen keyboard |
 | setlist.js, setlist_view.js | Song library, performance order and browser drafts |
 | ir.js | WAV cabinet import and conversion |
 | convert_worker.js, converter/ | Browser-local capture conversion |
@@ -42,3 +47,10 @@ custom source builds can have different hashes and identification strings.
 
 The GitHub Pages workflow is manual. Publishing this directory does not
 publish the rest of the repository, build output or private assets.
+
+The manual Pages staging command generates sw.js and version.json with an
+editor-only content fingerprint. The existing web VERSION remains the source
+version; staging appends the fingerprint to versioned resource URLs and embeds
+it in the main HTML. The worker verifies each shell asset before activation;
+firmware manifests/images and external requests bypass its cache. To exercise
+the PWA locally, serve the staged output on localhost (not the raw source).

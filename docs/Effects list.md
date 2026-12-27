@@ -29,7 +29,8 @@ its own DSP and are not exact reproductions.
 | DRIVE | Overdrive | GAIN, TONE, VOL | — |
 | SCREAM | Screaming Mid OD | DRIVE, TONE, LEVEL, MODEL, INSTR (GTR / BASS) | Ibanez Tube Screamer TS808/TS9 |
 | BLUESY | Bluesy Crunch OD | GAIN, TONE, LEVEL, INSTR (GTR / BASS) | Boss BD-2 Blues Driver |
-| HORSE | Golden Horse OD | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS) | Klon Centaur |
+| HORSE | Golden Horse OD: the Centaur's topology at the sample rate. OS picks the dirt path's anti-aliasing -- STOCK (the default) is the original 48k path with ADAA1, the sound of every preset made before this option existed; the other eleven values run the dirt path above the sample rate as KLONOS does | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS), OS (STOCK / 2X / 3X / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f) | Klon Centaur |
+| KLONOS | Oversampled Centaur: the Centaur's topology with the dirt path run above the sample rate. OS picks the anti-aliasing -- 2X/3X interpolate up and box-average down with the plain clippers (2X less DSP, 3X smoother); HB/HB4X run a halfband IIR pair at 2x/4x (proper image rejection); HB+AA adds ADAA1 to the HB clippers; AA2/AA3/AA4 keep the cheap N-times interpolation but clip with ADAA1; A2t clips at the sample rate with ADAA2 true (cubic-knee segment mean); A22 uses 2x interpolation with ADAA2 true; A3f uses 3x interpolation with fast ADAA3; x2f uses 2x polyphase 8-tap FIR interpolation with plain clippers; pw4 adds fast ADAA4 (the four-sample window) -- the cleanest oversampled path. Mono, its own small state (no workspace) | GAIN, TREBLE, OUTPUT, OS (2X / 3X / HB / HB4X / HB+AA / AA2 / AA3 / AA4 / A2t / A22 / A3f / x2f / pw4), INSTR (GTR / BASS) | Klon Centaur |
 | BREAK | British Breakup OD | GAIN, TONE, VOLUME, MODE (OD / BOOST / DIST), INSTR (GTR / BASS) | Marshall Bluesbreaker pedal, Analog Man Duke of Tone |
 | OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK, INSTR (GTR / BASS) | Fulltone OCD |
 | YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL, INSTR (GTR / BASS) | Boss SD-1 Super Overdrive |
@@ -212,15 +213,15 @@ SL-100 preserves very quiet signals through its clipping stages.
 | SUBOCT | Analog Sub Octave: one and two octaves down from a flip-flop divider, like the analog pedals; DIRECT is the clean bass, OCT 1 and OCT 2 the two sub levels, TONE from a round sub (0) to a square one (100). Single notes only | DIRECT, OCT 1, OCT 2, TONE | — |
 | NASTY | Nasty Pitch: adapted from Airwindows PitchNasty; a pitch shifter that sounds like an old sampler, with the loop's seam left in. INTERVAL -12 to +12 semitones, BEND a smooth extra +/-12 (for an expression pedal: a whammy), GRIND the loop (0 smoother and echoey, 100 a buzz), FEEDBACK shifts each pass again, MIX 0 dry / 100 shifted, LEVEL 50 unity. Single notes track best. Uses a modulation memory | INTERVAL, BEND, GRIND, FEEDBACK, MIX, LEVEL | Airwindows PitchNasty |
 | SYNTH | Mono Synth: a guitar synth. The note you play drives an oscillator (SQR follows the string exactly; SAW and PULSE have smoothed edges; SINE and TRI are soft and round) through a resonant low-pass that your picking opens; OCTAVE −2 to +1, GLIDE between notes; single notes | WAVE (SQR / SAW / PULSE / SINE / TRI), OCTAVE (-2 / -1 / 0 / +1), CUTOFF, RESO, ENV, DECAY, GLIDE, MIX, LEVEL | Electro-Harmonix Micro Synthesizer, Boss SY-1 |
-| WHAMMY | Pedal Pitch: pitch shift set by a pedal; from the heel (no shift) to the toe it reaches INTERVAL, up to two octaves up or down (DIVE). With EXP ON an expression pedal (MIDI CC 102, as WAH) moves it; DETUNE raises by up to 25 cents for doubling; uses a modulation memory | INTERVAL (OCT DN / 5TH DN / 4TH UP / 5TH UP / OCT UP / 2OCT UP / DIVE), PEDAL, EXP, MODE (WHAMMY / DETUNE), MIX, LEVEL | DigiTech Whammy |
+| WHAMMY | Pedal Pitch: pitch shift set by a pedal; from the heel (no shift) to the toe it reaches INTERVAL, up to two octaves up or down (DIVE). With EXP ON an expression pedal (MIDI CC 101, as WAH) moves it; DETUNE raises by up to 25 cents for doubling; uses a modulation memory | INTERVAL (OCT DN / 5TH DN / 4TH UP / 5TH UP / OCT UP / 2OCT UP / DIVE), PEDAL, EXP, MODE (WHAMMY / DETUNE), MIX, LEVEL | DigiTech Whammy |
 | HARMNY | Harmonizer: follows the single notes you play (SYNTH's two-detector tracker) and adds a second voice that stays in KEY and SCALE: a third, fifth or sixth above, an octave up, a third below or an octave down; a note outside the scale takes the interval of the scale note below it; uses a modulation memory | KEY (C .. B), SCALE (MAJ / MIN / DORIAN / MIXO / PENTA), VOICE (3RD UP / 5TH UP / 6TH UP / OCT UP / 3RD DN / OCT DN), TRACK, MIX, LEVEL | Boss HR-2, DigiTech Harmony Man |
 
 ## Common controls
 
-BLUESY, HORSE, BREAK, MOUSE and PLUS use block processing to reduce repeated
-control calculations while retaining their filters and antialiased clipping.
-Their controls and preset format are unchanged. Drive model changes clear
-cached coefficients before processing the new model.
+BLUESY, HORSE, KLONOS, BREAK, MOUSE and PLUS use block processing to reduce repeated
+control calculations while retaining their filters and antialiased clipping (KLONOS
+oversamples its dirt path instead). Their controls and preset format are unchanged.
+Drive model changes clear cached coefficients before processing the new model.
 
 | Control | How to use it |
 |---|---|

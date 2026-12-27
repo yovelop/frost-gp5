@@ -53,6 +53,8 @@ def package(stage, out, channel, beta_number=1, notes=None):
         raise ValueError('Stage version/channel does not match the requested build')
     if not info.get('media') or info.get('hard_muted') or not info.get('ir_link'):
         raise ValueError('Packaging requires audio-capable USB audio/BLE and IR-link firmware')
+    if info['media'].get('bluetooth') != 'BLE-MIDI + audio':
+        raise ValueError('Release firmware must include Bluetooth MIDI and Bluetooth audio')
     for group, base in (('inputs', ROOT), ('staging_tools', ROOT / 'tools')):
         for name, digest in info[group].items():
             if name.startswith('firmware/native_link/'):   # made by build_native_frost.py from the pinned NAM Loader

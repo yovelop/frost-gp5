@@ -1,6 +1,7 @@
 #include "drives.h"
 #include <stddef.h>
 #include "../common/frost_dsp.h"
+#include "../common/centaur_os.h"
 #include "../common/frost_bass.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
@@ -127,20 +128,112 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,flo
 /* Klon-style: clean path summed with a gained, mid-emphasized path that is
  * hard clipped by germanium diodes to ground; the dual-gang GAIN raises the
  * dirty path while reducing clean blend. 18 V rails: generous headroom.
- * TREBLE is an active high shelf (cut..boost). */
-typedef struct {float drive,clean,dirty,tone,level;} FrostKlonCoef;
+ * TREBLE is an active high shelf (cut..boost). OS (p[4], added after INSTR so old
+ * presets keep INSTR at p[3]) picks the dirt path's anti-aliasing (centaur_os.h):
+ * 0 = STOCK (the original 48k path with ADAA1, the default and the sound of every
+ * preset made before this option existed); 1 = 2X, 2 = 3X (linear interpolation,
+ * plain clippers); 3 = HB, 4 = HB4X (halfband pairs at 2x / cascaded at 4x);
+ * 5 = HB+AA (ADAA1 on the HB clippers); 6/7/8 = AA2/AA3/AA4 (N-times interpolation
+ * with ADAA1); 9 = A2t (ADAA2 true, no interpolation); 10 = A22 (2x + ADAA2 true);
+ * 11 = A3f (3x + fast ADAA3). */
+typedef struct {float drive,clean,dirty,tone,level;unsigned n;float inv;unsigned os;} FrostKlonCoef;
 static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c,const float *p)
 {
     float t=p[0]*0.01f,tr=p[1]*0.01f;
     c->drive=1.0f+60.0f*t*t;c->clean=1.0f-0.8f*t;c->dirty=0.2f+0.8f*t;
     c->tone=(2.2f*tr-1.0f)*0.8f;c->level=frost_level(p[2]);
+    unsigned os=(unsigned)(p[4]+0.5f);if(os>11u)os=11u;   /* the OS switch is stepped 0..11 */
+    c->os=os;
+    unsigned n=1u;
+    if(os==1u||os==6u||os==10u)n=2u;
+    else if(os==2u||os==7u||os==11u)n=3u;
+    else if(os==8u)n=4u;
+    c->n=n;c->inv=1.0f/(float)n;
 }
+/* HORSE oversampling state (z[12..23], one mode at a time): [12] the interpolation history
+ * (2X/3X/AA/A22/A3f) and the HB4X stage-1 filter state; [13..15] the HB2x up-filter and
+ * [16..18] its down-filter (HB/HB+AA); [12..23] the HB4X cascade, four 3-float stages
+ * (48->96->192 up, clip, 192->96->48 down); [13]/[14] the ADAA2 true clipper previous
+ * inputs (A2t/A22); [13..14]/[15..16] the fast ADAA3 clipper previous inputs (A3f).
+ * ADAA1 reuses the stock clipper state z[6]/z[8] at the running rate. */
 static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float x,const FrostKlonCoef *c)
 {
-    float d,sum,hi;
+    float d,sum,hi,u,v,acc,prev,t;unsigned i;
     d=(x+1.5f*frost_hp(&s->z[0],x,frost_onepole(400.0f)))*c->drive;
-    d=6.0f*frost_soft_clip_aa(&s->z[6],d*(1.0f/6.0f));
-    d=0.35f*frost_germanium_clip_aa(&s->z[8],d*(1.0f/0.35f))*2.2f;
+    if(c->os==0u){
+        /* STOCK: the original 48k dirt path, ADAA1 on both clippers. */
+        d=6.0f*frost_soft_clip_aa(&s->z[6],d*(1.0f/6.0f));
+        d=0.35f*frost_germanium_clip_aa(&s->z[8],d*(1.0f/0.35f))*2.2f;
+    }else if(c->os==3u||c->os==5u){
+        /* HB / HB+AA: the halfband pair at 2x (centaur_os.h). The up-filter halves the baseband
+         * (DC gain 1); x2 restores the level so the clipper sees the full drive and loudness matches. */
+        u=2.0f*centaur_hb(&s->z[13],d);
+        v=2.0f*centaur_hb(&s->z[13],0.0f);
+        if(c->os==5u){u=centaur_clip_aa(&s->z[6],&s->z[8],u);v=centaur_clip_aa(&s->z[6],&s->z[8],v);}
+        else{u=centaur_clip(u);v=centaur_clip(v);}
+        u=centaur_hb(&s->z[16],u);
+        v=centaur_hb(&s->z[16],v);
+        d=0.5f*(u+v);
+    }else if(c->os==4u){
+        /* HB4X: the halfband pair cascaded at 4x (up 48->96->192, clip, down 192->96->48). Each
+         * up-stage's halfband halves the baseband (DC gain 1); x2 after each stage restores the level. */
+        float a0=2.0f*centaur_hb(&s->z[12],d),a1=2.0f*centaur_hb(&s->z[12],0.0f);
+        float b0=2.0f*centaur_hb(&s->z[15],a0),b1=2.0f*centaur_hb(&s->z[15],0.0f);
+        float b2=2.0f*centaur_hb(&s->z[15],a1),b3=2.0f*centaur_hb(&s->z[15],0.0f);
+        b0=centaur_clip(b0);b1=centaur_clip(b1);b2=centaur_clip(b2);b3=centaur_clip(b3);
+        float c0=centaur_hb(&s->z[18],b0),c1=centaur_hb(&s->z[18],b1);
+        float c2=centaur_hb(&s->z[18],b2),c3=centaur_hb(&s->z[18],b3);
+        float e0=0.5f*(c0+c1),e1=0.5f*(c2+c3);
+        float f0=centaur_hb(&s->z[21],e0),f1=centaur_hb(&s->z[21],e1);
+        d=0.5f*(f0+f1);
+    }else if(c->os==6u||c->os==7u||c->os==8u){
+        /* AA2 / AA3 / AA4: N-times linear interpolation with ADAA1. */
+        prev=s->z[12];s->z[12]=d;
+        acc=0.0f;
+        for(i=0;i<c->n;++i){
+            t=c->inv*(float)(i+1);
+            u=prev*(1.0f-t)+d*t;
+            u=centaur_clip_aa(&s->z[6],&s->z[8],u);
+            acc+=u;
+        }
+        d=acc*c->inv;
+    }else if(c->os==9u){
+        /* A2t: no interpolation; ADAA2 true on both clippers. */
+        d=centaur_clip_adaa2(&s->z[13],&s->z[14],d);
+    }else if(c->os==10u){
+        /* A22: 2x linear interpolation with ADAA2 true. */
+        prev=s->z[12];s->z[12]=d;
+        acc=0.0f;
+        for(i=0;i<2u;++i){
+            t=0.5f*(float)(i+1);
+            u=prev*(1.0f-t)+d*t;
+            u=centaur_clip_adaa2(&s->z[13],&s->z[14],u);
+            acc+=u;
+        }
+        d=acc*0.5f;
+    }else if(c->os==11u){
+        /* A3f: 3x linear interpolation with fast ADAA3. */
+        prev=s->z[12];s->z[12]=d;
+        acc=0.0f;
+        for(i=0;i<3u;++i){
+            t=(1.0f/3.0f)*(float)(i+1);
+            u=prev*(1.0f-t)+d*t;
+            u=centaur_clip_aa3(&s->z[13],&s->z[15],u);
+            acc+=u;
+        }
+        d=acc*(1.0f/3.0f);
+    }else{
+        /* 2X / 3X: linear interpolation up, plain clippers, box-average down. */
+        prev=s->z[12];s->z[12]=d;
+        acc=0.0f;
+        for(i=0;i<c->n;++i){
+            t=c->inv*(float)(i+1);
+            u=prev*(1.0f-t)+d*t;
+            u=centaur_clip(u);
+            acc+=u;
+        }
+        d=acc*c->inv;
+    }
     d=frost_lp(&s->z[1],d,frost_onepole(4500.0f));
     sum=x*c->clean+d*c->dirty;
     hi=sum-frost_lp(&s->z[2],sum,frost_onepole(1200.0f));sum+=c->tone*hi;

@@ -105,6 +105,7 @@ API void connected_tick(void){unsigned dsp_ctl_step=DSP_CTL_DONE;
 #include "../firmware/controller/transport.inc"
 }
 API unsigned connected_confirmed(void){return fx_startup_acked;}
+API unsigned connected_acks(void){return acks;}
 API void connected_audio(unsigned blocks){int32_t x[64]={0},l[64],r[64];while(blocks--)fw_process(x,l,r);}
 API unsigned connected_route(const unsigned *types,const unsigned *order,unsigned pre)
 {return frost_slots_request_route(&slot_protocol,&frost_chain,types,order,pre,slot_protocol.revision);}

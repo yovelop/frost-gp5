@@ -7,7 +7,7 @@
 // them up: no affiliation, and Frost's models are its own DSP (see NOTE). When unsure, an effect has none.
 // tests/js/effect_info.mjs checks that every effect in effects.json has an entry.
 
-import { controlNotes, tipFor } from './effect_controls.js?v=1.19.0';
+import { controlNotes, tipFor } from './effect_controls.js?v=1.21.18';
 
 export const NOTE = 'References are for comparison only. Product and company names are trademarks of their owners; Frost is not affiliated with or endorsed by them, and its models are its own DSP, not exact copies.';
 export const LIKE = 'Similar to / inspired by';
@@ -26,7 +26,7 @@ export const INFO = {
   // OVERDRIVE
   9: ['The classic mid-hump overdrive: tight lows, a pushed midrange, smooth clipping. Great into an amp for leads.', ['Ibanez Tube Screamer TS808 / TS9']],
   10: ['A dynamic, amp-like blues overdrive with a wide gain range, clean to crunchy, that follows your picking.', ['Boss BD-2 Blues Driver']],
-  11: ['A transparent overdrive and clean boost that keeps your clean tone under the drive, with a treble control.', ['Klon Centaur', 'Electro-Harmonix Soul Food']],
+  11: ['A transparent overdrive and clean boost that keeps your clean tone under the drive, with a treble control. OS picks the dirt path\'s anti-aliasing: STOCK is the original 48k sound; the rest oversample with halfband filters or ADAA clippers.', ['Klon Centaur', 'Electro-Harmonix Soul Food']],
   12: ['A British, amp-in-a-box breakup drive with three modes: OD, BOOST and DIST.', ['Marshall Bluesbreaker pedal', 'Analog Man King of Tone / Duke of Tone']],
   13: ['A punchy overdrive that goes from light crunch to a near-distortion; PEAK switches between a smoother LP and a brighter, looser HP voice.', ['Fulltone OCD']],
   40: ['A treble booster: it pushes the upper mids into the amp for classic 60s and 70s British rock leads.', ['Dallas Rangemaster']],
@@ -109,6 +109,7 @@ export const INFO = {
   58: ['A volume swell: each note fades in after a pause, for violin-like, bowed sounds.', ['Boss SG-1 Slow Gear']],
   59: ['A five-band graphic EQ voiced like a classic California lead amp, made for the "V" curve after an amp.', ['Mesa/Boogie Mark IIC+ graphic EQ']],
   116: ['A seven-band graphic EQ for bass with the GEB-7\'s bands, 50 Hz to 10 kHz, ±15 dB each, plus output level.', ['Boss GEB-7']],
+  117: ['A Centaur-style transparent boost whose dirt path runs above the sample rate. OS picks the anti-aliasing: halfband filters, ADAA windows or polyphase FIR; pw4 (polyphase + ADAA4) is the cleanest oversampled path.', ['Klon Centaur']],
   83: ['A smooth optical studio compressor, a gentle leveller with a soft attack and a two-stage release.', ['Teletronix LA-2A']],
   89: ['A de-esser: it tames harsh picked or sung "S" sounds in the 4 to 10 kHz range.', ['FabFilter Pro-DS']],
   90: ['An exciter that adds harmonics above TUNE for more air and presence.', ['Aphex Aural Exciter']],

@@ -7,7 +7,7 @@ const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
 const C = await import(new URL(`chocolate.js?v=${version}`, root));
-const { ControllerView } = await import(new URL(`controller_view.js?v=${version}`, root));
+const { ControllerView, controllerHasWork } = await import(new URL(`controller_view.js?v=${version}`, root));
 const bytes = s => Uint8Array.from(s.trim().split(/\s+/), h => parseInt(h, 16));
 const unhex = s => Uint8Array.from(s.match(/../g), h => parseInt(h, 16));
 
@@ -46,7 +46,8 @@ assert.equal(C.recognize(setupA).id, 'tap');                 // the maker's way 
 const commands = [{ kind: 'next' }, { kind: 'tap', on: false }, { kind: 'tuner', on: true }, { kind: 'bypass', on: false },
   { kind: 'block', block: 6, on: true }, { kind: 'scene', blocks: [1, 3, 6] }, { kind: 'param', block: 5, knob: 3, value: 32 },
   { kind: 'preset', preset: 60 }, { kind: 'midi', channel: 2, type: 1, d1: 7, d2: 100 }, { kind: 'midi', channel: 1, type: 1, d1: 105, d2: 100 },
-  { kind: 'midi', channel: 1, type: 2, d1: 60, d2: 90 }];
+  { kind: 'midi', channel: 1, type: 2, d1: 60, d2: 90 }, { kind: 'nextpart', on: true }, { kind: 'prevsong', on: false }, { kind: 'song', song: 64 },
+  { kind: 'midi', channel: 1, type: 1, d1: 118, d2: 0 }];
 for (const c of commands) assert.deepEqual(C.fromMessage(C.toMessage(c)), c, JSON.stringify(c));
 // Direct values: DELAY MIX 25 in block 5 is CC 52 = 25; the lower scene uses CC 106 = 37.
 assert.deepEqual(C.toMessage({ kind: 'param', block: 5, knob: 3, value: 25 }), { channel: 1, type: 1, d1: 52, d2: 25 });
@@ -56,6 +57,11 @@ for (const [kind, program] of [['prev', 100], ['next', 101]]) {
   assert.deepEqual(C.toMessage({ kind }), { channel: 1, type: 0, d1: program, d2: 0 });
   assert.deepEqual(C.actionBytes({ kind }), [2, program, 0, 0]);
 }
+for (const [kind, n] of [['prevpart', 114], ['nextpart', 115], ['prevsong', 116], ['nextsong', 117]]) {
+  assert.deepEqual(C.toMessage({ kind, on: true }), { channel: 1, type: 1, d1: n, d2: 127 });
+  assert.deepEqual(C.actionBytes({ kind }), [1, n, 127, 0]);
+}
+assert.deepEqual(C.toMessage({ kind: 'song', song: 6 }), { channel: 1, type: 1, d1: 118, d2: 6 });
 assert.equal(C.fromMessage({ channel: 1, type: 1, d1: 106, d2: 127 }).kind, 'midi');
 assert.equal(C.fromMessage({ channel: 1, type: 1, d1: 107, d2: 127 }).kind, 'midi');
 assert.equal(C.recognize({ mode: C.HOLD, a: [{ kind: 'next' }], b: [{ kind: 'next' }] }).id, 'custom');
@@ -93,7 +99,7 @@ for (const [p, m, raw, expression] of [
 const D = C.QUICK_DEFAULTS;
 for (const q of [{ id: 'next' }, { id: 'tap' }, { id: 'tuner' }, { id: 'tuner', hold: true }, { id: 'bypass' }, { id: 'block', block: 3 },
   { id: 'param', block: 5, knob: 3, value: 90, value2: 10 }, { id: 'param', block: 2, knob: 1, value: 0, value2: 127, hold: true },
-  { id: 'scene', blocks: [2, 4] }, { id: 'preset', preset: 12 },
+  { id: 'scene', blocks: [2, 4] }, { id: 'preset', preset: 12 }, { id: 'nextsong' }, { id: 'prevpart' }, { id: 'song', song: 6 },
   { id: 'shortlong', short: { kind: 'next' }, long: { kind: 'tuner', on: true } },
   { id: 'shortlong', short: { kind: 'block', block: 2, on: true }, long: { kind: 'preset', preset: 7 } }]) {
   const s = C.quickSetup({ ...D, ...q });
@@ -123,7 +129,8 @@ assert.deepEqual(C.buildRecord(recC, C.parseRecord(recC)).subarray(0, 16), recC.
 const actions = [{ kind: 'none' }, { kind: 'prev' }, { kind: 'next' }, { kind: 'tap' }, { kind: 'tuner', mode: 'toggle' }, { kind: 'tuner', mode: 'on' },
   { kind: 'bypass', mode: 'off' }, { kind: 'block', block: 4, mode: 'toggle' }, { kind: 'block', block: 6, mode: 'on' }, { kind: 'scene', blocks: [1, 3, 6] },
   { kind: 'param', block: 5, knob: 3, value: 90, value2: 10 }, { kind: 'param', block: 2, knob: 8, value: 64, value2: null }, { kind: 'preset', preset: 12 },
-  { kind: 'midi', type: 1, d1: 7, d2: 100 }, { kind: 'midi', type: 0, d1: 99, d2: 0 }, { kind: 'ctl' }];
+  { kind: 'midi', type: 1, d1: 7, d2: 100 }, { kind: 'midi', type: 0, d1: 99, d2: 0 }, { kind: 'ctl' },
+  { kind: 'prevpart' }, { kind: 'nextpart' }, { kind: 'prevsong' }, { kind: 'nextsong' }, { kind: 'song', song: 64 }];
 assert.deepEqual(C.actionBytes({ kind: 'ctl' }), [5, 0, 0, 0]);                    // the preset's CTL effects (kind 5)
 for (const x of actions) assert.deepEqual(C.actionOf(C.actionBytes(x)), x, JSON.stringify(x));
 assert.deepEqual(C.actionBytes({ kind: 'tap' }), [1, 104, 127, 0]);                 // a tap tempo tap: CC 85, timed on the press
@@ -230,25 +237,37 @@ assert.ok(changed.every(i => i >= C.recordAddress(2) && i < C.recordAddress(3)),
     link: connection, busy: false, group: 2, writes: 0,
     say(text) { this.note = text; }, hooks: { toast: (message, kind) => notices.push(kind) },
   });
-  await view.read();
+  assert.equal(controllerHasWork(null), false);
+  const reading = view.read();
+  assert.equal(view.busy, true);
+  assert.equal(controllerHasWork(view), true, 'controller-only read blocks a PWA update');
+  await reading;
+  assert.equal(controllerHasWork(view), false);
   const originalB = view.records[1];
   const draftA = C.quickSetup({ ...D, id: 'preset', preset: 19 });
   const draftB = C.quickSetup({ ...D, id: 'preset', preset: 20 });
   view.setups[0] = draftA;
   view.setups[1] = draftB;
-  await view.write();
+  assert.equal(view.busy, false);
+  assert.equal(controllerHasWork(view), true, 'unsaved controller-only edits block a PWA update');
+  const writing = view.write();
+  assert.equal(view.busy, true);
+  assert.equal(controllerHasWork(view), true, 'asynchronous controller-only write blocks activation');
+  await writing;
   assert.match(view.note, /Footswitch B in group 3/);
   assert.equal(view.setups[1], draftB);
   assert.deepEqual(view.saved[0], C.recordOfSetup(draftA));
   assert.deepEqual(view.records[1], originalB);
   assert.equal(view.dirty, true);
   assert.deepEqual(notices, ['bad']);
+  assert.equal(controllerHasWork(view), true, 'failed write keeps unverified edits protected');
   dropB = false;
   await view.write();
   assert.deepEqual(writes, [C.recordAddress(0, 2), 3584, addressB, addressB]);
   assert.deepEqual(view.saved[1], C.recordOfSetup(draftB));
   assert.equal(view.dirty, false);
   assert.deepEqual(notices, ['bad', 'ok']);
+  assert.equal(controllerHasWork(view), false, 'verified write releases the blocker');
 }
 // Firmware 013 hardware readback showed group 1 B reverting from byte 512 onward,
 // and group 2 A keeping only the first 31 bytes of its record (through byte 1791).

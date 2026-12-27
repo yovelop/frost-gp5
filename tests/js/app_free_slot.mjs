@@ -69,16 +69,16 @@ HTMLInputElement.prototype.setCustomValidity = function () {};
 globalThis.sessionStorage = globalThis.localStorage;
 
 // ---------- a store with MODEL 01, 02 and CAB 01, 02 already used ----------
-const { DemoStore } = await import('../../web/demo_store.js?v=1.19.0');
+const { DemoStore } = await import('../../web/demo_store.js?v=1.21.18');
 const models = { 1: { label: 'PLEXI' }, 2: { label: 'JCM' } }, cabs = { 0: { label: 'V30' }, 1: { label: 'GREEN' } }, written = [];
 Object.assign(DemoStore.prototype, {
   amps: async () => ({ models: { ...models }, used: Object.keys(models).length }),
   irs: async () => ({ ...cabs }),
   irPut: async (i, rec) => { written.push(i); cabs[i] = { label: new TextDecoder().decode(rec.subarray(0, 16)).replace(/\0.*$/s, '') }; },
 });
-const { LiveView } = await import('../../web/live.js?v=1.19.0');
+const { LiveView } = await import('../../web/live.js?v=1.21.18');
 LiveView.prototype.poll = function () {};
-await import('../../web/app.js?v=1.19.0');
+await import('../../web/app.js?v=1.21.18');
 setTimeout(() => { console.log('WATCHDOG'); process.exit(2); }, 60000).unref();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(ok, what) { for (let n = 0; n < 400; n++) { if (ok()) return; await sleep(20); } throw new Error('timed out: ' + what); }
@@ -150,6 +150,22 @@ assert.ok(cab.options.every(o => /replaces/.test(o.text)), 'every CAB number is 
 assert.equal(cab.value, '0');
 assert.equal(cabNote.hidden, false);
 assert.match(cabNote.textContent, /Every CAB number is taken: writing replaces "FOURTH" in CAB 01/);
+
+// ---------- the preset list: an empty slot loads like the arrows do, and Save as stays closed ----------
+const rows = [], pickList = byId('preset-pick-list'), navNum = byId('preset-nav-num');
+pickList.appendChild = li => rows.push(li);
+byId('preset-pick').hidden = true; byId('save-as').hidden = true;
+await until(() => byId('preset-nav-open').disabled === false, 'the preset list can open');
+byId('preset-nav-open').onclick();
+const vacant = rows.findLast(li => / vacant/.test(li.className));
+assert.ok(vacant, 'the demo has an empty slot');
+assert.match(byId('preset-pick-count').textContent, /60 of 60 slots · select to load$/);
+const target = String(vacant.dataset.i + 1).padStart(2, '0');
+assert.notEqual(navNum.textContent, target);
+vacant.onclick();
+await until(() => navNum.textContent === target, 'the empty slot is the current one');
+assert.equal(byId('preset-nav-name').textContent, 'empty');
+assert.equal(byId('save-as').hidden, true, 'Save as did not open');
 
 console.log('Single model/cabinet uploads default to the first free number; replacing is explicit and warned (host only).');
 process.exit(0);

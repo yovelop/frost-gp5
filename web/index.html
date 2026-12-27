@@ -2,24 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Frost for GP-5</title>
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
+<meta name="frost-build" content="">
+<link rel="manifest" href="manifest.webmanifest?v=1.21.18">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.19.0">
-<link rel="stylesheet" href="rig.css?v=1.19.0">
-<link rel="stylesheet" href="color-shell.css?v=1.19.0">
-<link rel="stylesheet" href="color-kit.css?v=1.19.0">
-<link rel="stylesheet" href="color.css?v=1.19.0">
-<link rel="stylesheet" href="color-ui.css?v=1.19.0">
-<link rel="stylesheet" href="color-dark.css?v=1.19.0">
-<link rel="stylesheet" href="color-poster.css?v=1.19.0">
-<link rel="stylesheet" href="studio.css?v=1.19.0">
-<link rel="stylesheet" href="usage.css?v=1.19.0">
+<link rel="stylesheet" href="style.css?v=1.21.18">
+<link rel="stylesheet" href="rig.css?v=1.21.18">
+<link rel="stylesheet" href="color-shell.css?v=1.21.18">
+<link rel="stylesheet" href="color-kit.css?v=1.21.18">
+<link rel="stylesheet" href="color.css?v=1.21.18">
+<link rel="stylesheet" href="color-ui.css?v=1.21.18">
+<link rel="stylesheet" href="color-dark.css?v=1.21.18">
+<link rel="stylesheet" href="color-poster.css?v=1.21.18">
+<link rel="stylesheet" href="studio.css?v=1.21.18">
+<link rel="stylesheet" href="usage.css?v=1.21.18">
+<link rel="stylesheet" href="mobile.css?v=1.21.18">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.18">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -57,6 +62,7 @@
     <div class="studiopreset" id="studio-preset-slot"></div>
     <div class="breadcrumb" id="breadcrumb">STUDIO / LIVE EDITOR</div>
     <div class="topright">
+      <a href="#about" id="pwa-badge" class="btn small primary" hidden>Update available</a>
       <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
       <select class="skinpick" id="skin" aria-label="Skin"><option value="frost">Skin · Frost</option><option value="poster">Skin · Flat Lite</option><option value="posterdark">Skin · Flat Noir</option></select>
       <label class="lang"><span class="langicon" aria-hidden="true"><span class="navglyph">🌐</span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
@@ -114,7 +120,8 @@
         <div class="onboarding-existing welcome-connect" id="onboarding-existing">
           <div class="welcome-label">Your workspace</div>
           <h2 class="welcome-title">Make yourself at home.</h2>
-          <p>Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.</p>
+          <p class="phoneonly">Frost is already on your pedal? On the GP-5, set SYSTEM → BLUETOOTH to ON, then press Bluetooth above and choose Frost MIDI, or Frost on older firmware (Chrome or Edge on Android; an iPhone or iPad cannot). If it is not in the list, disconnect other controllers and apps from the pedal: it keeps one Bluetooth MIDI connection at a time.</p>
+          <p class="deskonly">Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.</p>
           <div class="actions center"><button class="btn ghost" data-connect>Already installed? Connect GP-5</button><button class="btn ghost" data-connect-ble hidden>Bluetooth</button><button class="btn ghost" id="demo">Try the demo</button></div>
           <p class="hint">On stock Valeton firmware? Do not press that — use Install Frost first; it puts the pedal into update mode for you.</p>
         </div>
@@ -127,7 +134,7 @@
               <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><span class="glyph">↶</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h8a5 5 0 010 10H8"/></svg></button>
               <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><span class="glyph">↷</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4"/><path d="M17 8H9a5 5 0 000 10h3"/></svg></button>
               <button id="tuner-toggle" class="btn small ghost iconbtn" type="button" aria-pressed="false" aria-label="Tuner" title="Tuner: put the tuner pedal on the board, or take it off"><span class="glyph">♯</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 2.5v6a3.5 3.5 0 0 0 7 0v-6"/><path d="M10 12v5.5"/></svg></button>
-              <button id="all-bass" class="btn small ghost" type="button" aria-pressed="false" title="Put the GTR/BASS switch of every effect in this chain on BASS (BLEND: PICKUP BASS); press again for GTR. Each effect keeps its own switch and the preset saves it" disabled>All BASS</button>
+              <button id="all-bass" class="btn small ghost" type="button" aria-label="Bass mode" aria-pressed="false" title="Put the GTR/BASS switch of every effect in this chain on BASS (BLEND: PICKUP BASS); press again for GTR. Each effect keeps its own switch and the preset saves it" disabled>GUITAR</button>
               <button id="compare-saved" class="btn small ghost" type="button" aria-pressed="false" title="Hear the saved version, then come back to your edits" disabled><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M11 3l3 3-3 3"/><path d="M17 14H6M9 11l-3 3 3 3"/></svg>Compare</button>
             </div>
             <div class="savebar" id="savebox">
@@ -141,6 +148,7 @@
                 <button id="save-as-go" class="btn primary" type="button" disabled>Save</button>
               </div>
               <span id="save-why" class="why"></span>
+              <span class="phoneonly save-dirty" id="save-dirty" aria-hidden="true" hidden>Unsaved changes</span>
             </div>
           </div>
           <div class="signal">
@@ -155,11 +163,12 @@
             </div>
           </div>
         </div>
-        <div class="inspector" id="inspector" aria-live="polite"></div>
+        <div class="inspector" id="inspector"></div>
         <aside class="fx-palette" id="fx-palette" aria-labelledby="fxp-title">
           <div class="fxp-head"><h2 id="fxp-title">Effects</h2><span class="fxp-count" id="fxp-count" role="status"></span></div>
           <input id="fxp-search" type="search" placeholder="⌕  Search effects…" aria-label="Search effects to add" autocomplete="off">
           <div class="fxp-filters" id="fxp-filters" role="group" aria-label="Effect category"></div>
+          <label class="phoneonly fxp-category"><span>Effect category</span><select id="fxp-category"></select></label>
           <div class="fxp-list" id="fxp-list" role="list" aria-label="Effects to add"></div>
           <p class="fxp-hint" id="fxp-hint">Drag an effect between blocks to insert it, or onto a block to replace it. Click to add it after the selected block.</p>
         </aside>
@@ -315,6 +324,23 @@
       <div class="lib">
         <aside class="libside" aria-labelledby="lib-side-title">
           <h2 id="lib-side-title" class="libsidetitle">On this computer</h2>
+          <div class="libphone" id="backup-phone">
+            <h2>Back up and restore</h2>
+            <p id="backup-why" class="why"></p>
+            <div class="libpcard">
+              <h3>Back up everything</h3>
+              <p>Saves your presets, AMP models, cabinets, settings and setlists in one file, in this device's downloads.</p>
+              <button type="button" class="btn primary" data-go="backup">Back up now</button>
+            </div>
+            <div class="libpcard">
+              <h3>Restore backup</h3>
+              <p>Replaces what is on the pedal with a .frostbackup file. Presets, AMP models and cabinets that are not in the file are erased, so make a backup first.</p>
+              <button type="button" class="btn" data-go="restore">Choose a file…</button>
+            </div>
+            <h3>Latest backups</h3>
+            <ul id="backup-log" class="libplog"></ul>
+            <p id="backup-log-note" class="hint"></p>
+          </div>
           <button id="backup-card" class="libcard" type="button"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11.5h4"/></svg><span class="libcardtext"><b>Back up everything</b><small>One file: every preset, AMP model and cabinet.</small></span></button>
           <label class="libcard" id="restore-label"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V4M6.5 7.5L10 4l3.5 3.5M4 14v2h12v-2"/></svg><span class="libcardtext"><b>Restore backup</b><small>Replaces everything on the pedal with the file.</small></span><input id="restore-file" type="file" accept=".frostbackup,application/json" hidden></label>
           <label class="libcard" id="import-label"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14v2h12v-2"/></svg><span class="libcardtext"><b>Import preset</b><small>A .frostpreset file, into the slot below.</small></span><input id="import-file" type="file" accept=".frostpreset,application/json" hidden></label>
@@ -381,6 +407,16 @@
     <!-- About -->
     <section id="view-about" class="view" aria-labelledby="h-about" hidden>
       <div class="heading"><div><div class="eyebrow">Open, experimental, community-driven</div><h1 id="h-about">About Frost.</h1><p>Custom firmware for the Valeton GP-5: a nine-slot effects chain with AMP models, cabinet IRs, presets, tuner and drop tune.</p></div></div>
+      <div id="pwa-panel" class="panel pad" hidden>
+        <div class="paneltitle">Application updates</div>
+        <p class="hint">Web version <span id="pwa-version" data-i18n-skip></span></p>
+        <p id="pwa-status" class="hint" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button id="pwa-install" class="btn primary" type="button" hidden>Install app</button>
+          <button id="pwa-check" class="btn ghost" type="button">Check for updates</button>
+          <button id="pwa-update" class="btn primary" type="button" hidden>Update and reload</button>
+        </div>
+      </div>
       <div class="grid2">
         <div class="panel pad support">
           <div class="paneltitle">Support Frost</div>
@@ -405,7 +441,7 @@
       </div>
     </section>
 
-    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="stline"><span class="livedot" id="live-dirty-dot" hidden aria-hidden="true" title="Unsaved changes"></span><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
+    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer, or Chrome on Android."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer, or Chrome on Android.</span><span class="stline"><span class="livedot" id="live-dirty-dot" hidden aria-hidden="true" title="Unsaved changes"></span><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
   </main>
 </div>
 </div>
@@ -420,12 +456,13 @@
   </form>
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
+<div id="sr-announce" class="sr" aria-live="polite" aria-atomic="true"></div>
 <div class="limitpopup" id="limit-popup" role="alert" hidden>
   <div class="limittitle" id="limit-title">DSP LIMIT</div>
   <p id="limit-text"></p>
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.19.0"></script>
+<script type="module" src="app.js?v=1.21.18"></script>
 </body>
 </html>

@@ -63,7 +63,7 @@ class ReleaseBuildTests(unittest.TestCase):
     def test_package_rejects_stale_sources_before_output(self):
         stage = self.work / 'stage'
         stage.mkdir()
-        info = dict(release_version='7.8.9', channel='release', media={'commit': 'pinned'},
+        info = dict(release_version='7.8.9', channel='release', media={'commit': 'pinned', 'bluetooth': 'BLE-MIDI + audio'},
                     hard_muted=False, ir_link=True, inputs={'firmware/version.h': 'wrong'}, staging_tools={})
         (stage / 'frost-input.json').write_text(json.dumps(info))
         out = self.root / 'build/frost-7.8.9'
@@ -71,6 +71,15 @@ class ReleaseBuildTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'Stage/source mismatch'):
                 release.package(stage, out, 'release')
         self.assertFalse(out.exists())
+
+    def test_package_needs_bluetooth_audio(self):
+        stage = self.work / 'quiet'
+        stage.mkdir()
+        info = dict(release_version='7.8.9', channel='release', media={'commit': 'pinned', 'bluetooth': 'BLE-MIDI'},
+                    hard_muted=False, ir_link=True, inputs={}, staging_tools={})
+        (stage / 'frost-input.json').write_text(json.dumps(info))
+        with patch.object(release, 'ROOT', self.root), self.assertRaisesRegex(ValueError, 'Bluetooth audio'):
+            release.package(stage, self.root / 'build/frost-7.8.9', 'release')
 
     def test_cleanup_preserves_bundles_and_can_explicitly_archive_them(self):
         bundle = self.root / 'build/frost-7.8.9'

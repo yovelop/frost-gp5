@@ -3,11 +3,11 @@
 enum {BLE_OFF,BLE_ADVERTISING,BLE_CONNECTED};
 #define BLE 0u
 #define BT 32u
-static uint32_t regs[64];
+static uint32_t regs[128];
 #define R32(a) regs[(a)/4u]
 #define BIT_SET(a,mask,v) (R32(a)=(R32(a)&~(mask))|(v))
-static struct {unsigned state,disconnects,last_reason,midi_notify,connects,interval;} ble;
-static struct {unsigned pending,armed;} ev;
+static struct {unsigned state,disconnects,last_reason,midi_notify,connects,interval,events,adv_restarts;} ble;
+static struct {unsigned pending,armed,slot;} ev;
 static struct {unsigned rxi;} cn;
 static unsigned frost_ble_ready,irq_on,core_calls,adv_calls,schedules,tx_calls;
 static unsigned portq_head,portq_n,sxn,in_sx,oxn,ch_n,ch_status;
@@ -53,6 +53,7 @@ API void answer(unsigned r){frost_ble_upd_result=(uint8_t)r;}
 API unsigned retried(void){return frost_ble_upd_retry;}
 /* conn_start's reset: a half-filled reply, SysEx and channel message from the last connection, then the call. */
 API void stale(void){oxn=7;sxn=2;in_sx=1;ch_n=1;ch_status=0xB0;portq_n=3;cccd[0]=1;ble.midi_notify=1;}
+API int no_answer(const uint8_t *m,unsigned n){return frost_ble_no_answer(m,n);}
 API void fresh(void){frost_ble_conn_fresh();}
 API unsigned parser(unsigned i){unsigned v[]={oxn,sxn,in_sx,ch_n,ch_status,portq_n,cccd[0],ble.midi_notify};return i<8u?v[i]:0;}
 API unsigned get(unsigned i)

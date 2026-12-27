@@ -188,10 +188,15 @@
 :root[data-skin="frost"] .workbench-controls > .picker + .picker { grid-row: 2; }
 :root[data-skin="frost"] .rig .workbench-controls:has(> .picker + .picker) > .knobrow { grid-row: 1 / span 2; }
 :root[data-skin="frost"] .workbench-controls .picker select { grid-row: 2; width: 100%; max-width: 300px; min-width: 0; height: 42px; }
+:root[data-skin="frost"] .workbench-controls .picker select > button { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
+:root[data-skin="frost"] .workbench-controls .picker selectedcontent { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@supports not (appearance: base-select) {
+  :root[data-skin="frost"] .workbench-controls .picker select { padding-inline-end: 36px; background-image: var(--select-caret); background-repeat: no-repeat; background-position: right 12px center; background-size: 12px 8px; }
+}
 :root[data-skin="frost"] .workbench-controls .picker .noparams { grid-row: 3; margin: 6px 0 0; text-align: center; font-size: 11px; }
 :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow { grid-column: 2; grid-row: 1; }
 :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 3; grid-row: 1; }
-:root[data-skin="frost"] .rig .workbench-controls .knobrow { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; gap: 22px; margin: 0; height: auto; container-type: normal; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 22px; margin: 0; height: auto; container-type: normal; }
 :root[data-skin="frost"] .rig .workbench-controls .knobrow { grid-column: 1; }
 :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 100px; flex: none; width: 116px; min-width: 0; gap: 6px; }
 :root[data-skin="frost"] .rig .workbench-controls .knobvalue { order: 2; font: 600 13px/1.3 var(--head); color: var(--txt); text-shadow: none; border: 1px solid var(--stroke2); border-radius: 16px; padding: 3px 12px; min-width: 68px; background: linear-gradient(180deg, var(--surface2), var(--bg)); box-shadow: none; }
@@ -201,7 +206,8 @@
 :root[data-skin="frost"] .rig .workbench-controls .choicepill { grid-row: 1; width: 100%; height: var(--knob); justify-content: center; align-items: center; }
 :root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) .knoblabel { grid-row: 3; margin: 0; }
 :root[data-skin="frost"] .rig .workbench-controls .choicepill select { min-width: 0; width: 116px; max-width: 116px; min-height: 42px; font-size: 12px; }
-:root[data-skin="frost"] .frost-toggle { grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; width: 116px; max-width: 100%; padding: 10px 8px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--txt); background: linear-gradient(160deg, var(--surface2), var(--bg)); font: 600 11px/1.2 var(--head); cursor: pointer; }
+:root[data-skin="frost"] .frost-toggle { grid-row: 1; display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 6px; min-height: 48px; width: 116px; max-width: 100%; padding: 10px 8px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--txt); background: linear-gradient(160deg, var(--surface2), var(--bg)); font: 600 11px/1.2 var(--head); cursor: pointer; }
+:root[data-skin="frost"] .frost-togglestate { text-align: center; overflow-wrap: anywhere; }
 :root[data-skin="frost"] .frost-toggle:hover:not(:disabled) { border-color: var(--blue); }
 :root[data-skin="frost"] .frost-toggletrack { flex: none; position: relative; width: 36px; height: 20px; border-radius: 20px; background: var(--stroke2); box-shadow: inset 0 1px 3px #0006; transition: background .15s; }
 :root[data-skin="frost"] .frost-togglethumb { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--txt); transition: transform .15s; }
@@ -284,7 +290,8 @@
   :root[data-skin="frost"] #view-live .rig { grid-template-columns: minmax(0, 1fr); }
   :root[data-skin="frost"] .fx-palette { grid-column: 1; grid-row: 2; max-height: 340px; }
   :root[data-skin="frost"] #view-live .rig > .inspector { grid-row: 3; }
-  :root[data-skin="frost"] .fxp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-content: start; }
+  :root[data-skin="frost"] .fxp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); align-content: start; min-height: 0; }
+  :root[data-skin="frost"] .fxp-hint { flex: none; }
   :root[data-skin="frost"] .fxp-group { grid-column: 1 / -1; }
 }
 /* Libraries and dialogs share the workspace materials. */
@@ -301,7 +308,7 @@
 :root[data-skin="frost"] .stkeys > span { white-space: nowrap; }
 :root[data-skin="frost"] .stkeys kbd { font: 10px/1.5 ui-monospace, Consolas, monospace; padding: 2px 4px; margin-right: 3px; color: var(--txt); background: var(--surface); border: 1px solid var(--stroke); border-radius: 3px; }
 :root[data-skin="frost"] .main:not(:has(#view-live:not([hidden]) > #live-panel:not([hidden]))) .footer :is(.stline, .stkeys) { display: none; }
-@media (max-width: 1320px) and (min-width: 761px) {
+@media (max-width: 1320px) and (min-width: 761px) and (min-height: 501px), (max-width: 1320px) and (min-width: 1001px) {
   :root[data-skin="frost"] .sidebar { flex-wrap: wrap; gap: 8px 20px; padding-block: 10px; }
   :root[data-skin="frost"] .brand { margin-right: auto; }
   :root[data-skin="frost"] #nav { order: 2; flex-basis: 100%; }
@@ -318,7 +325,7 @@
   :root[data-skin="frost"] .workbench-description { display: none; }
   :root[data-skin="frost"] .workbench-title { grid-template-columns: 62px minmax(0, 1fr); }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   :root[data-skin="frost"] .sidebar { position: static; flex-wrap: wrap; gap: 12px; padding: 16px 16px 8px; }
   :root[data-skin="frost"] .brand { margin-right: auto; }
   :root[data-skin="frost"] .brand img { width: 44px; }
@@ -358,8 +365,8 @@
   :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 1; grid-row: auto; }
   :root[data-skin="frost"] .rig .workbench-controls .knobrow { gap: 22px 10px; }
   :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 80px; width: 86px; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow > :is(.choicefield, .frost-togglefield) { width: 98px; }
-  :root[data-skin="frost"] .frost-toggle { width: 100%; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .choicefield { width: 98px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .frost-togglefield { width: 116px; }
   :root[data-skin="frost"] .rig .workbench-controls .choicepill select { width: 98px; max-width: 98px; }
   :root[data-skin="frost"] .workbench-help { margin: 12px 24px 18px; padding-top: 10px; }
   :root[data-skin="frost"] .boardhint { display: none; }
@@ -388,6 +395,6 @@
 :root[data-skin="frost"] .workbench-about .fx-about-name { color: var(--txt); }
 :root[data-skin="frost"] .workbench-aboutbtn { position: absolute; top: 10px; right: 12px; width: 26px; height: 26px; }
 :root[data-skin="frost"] .fxp-item:has(.fx-infobtn) { grid-template-columns: 8px 30px minmax(0, 1fr) 22px 22px; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   :root[data-skin="frost"] .rig .workbench-about { margin: 0 10px 12px; padding: 10px 44px 10px 12px; }
 }

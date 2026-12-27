@@ -141,7 +141,8 @@ class PresetClientTests(unittest.TestCase):
         # nine-slot work: native NAM and eight effects
         live=[1,57,9,2,33,6,17,(19,1),255];self.assertLessEqual(est(live),budget)
         def swap(i,b):return est(live[:i]+[b]+live[i+1:])
-        for t in (11,10,14,15,56,62,64,13,63,65):self.assertLessEqual(swap(2,t),budget,t)
+        for t in (10,14,15,56,62,64,13,63,65):self.assertLessEqual(swap(2,t),budget,t)
+        self.assertLessEqual(swap(2,11),budget)                                   # HORSE at its dearest OS mode (HB4X, estimated 68000) now fits the nine-slot chain on the 2026-12-24 re-measured table (202300 of 211000); STOCK fits too (the factory bank check above)
         for t in (42,18):self.assertLessEqual(swap(6,t),budget,t)
         self.assertEqual(swap(6,42)-est(live),23500-15600)                              # TAPE in DIGI's place
         self.assertLessEqual(swap(3,31),budget);self.assertLessEqual(swap(7,(19,2)),budget);self.assertLessEqual(swap(8,37),budget)

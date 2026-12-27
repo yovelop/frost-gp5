@@ -1,5 +1,5 @@
-import { emptySetlist, encodeSetlist, SetlistStore } from './setlist.js?v=1.19.0';
-import { keepName } from './i18n.js?v=1.19.0';
+import { emptySetlist, encodeSetlist, SetlistStore } from './setlist.js?v=1.21.18';
+import { keepName } from './i18n.js?v=1.21.18';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 export class SetlistView {
   constructor(root, ui) {
@@ -9,12 +9,12 @@ export class SetlistView {
   }
   changed(render = true) { this.dirty = true; try { localStorage.setItem('frost-setlist-draft', JSON.stringify(this.data)); } catch { /* export remains available */ } if (render) this.render(); else if (this.summary) this.summary.textContent = this.summaryText(); }
   summaryText() { let usage; try { const { used, capacity } = encodeSetlist(this.data); usage = `${used} / ${capacity} song bytes`; } catch (e) { usage = e.message; } return `${this.dirty ? 'Unsaved browser draft' : 'Song library'} · ${usage}. ${this.storage ? '' : 'Connect the pedal to read or save.'}`; }
-  async attach(store, presets) {
+  async attach(store, presets, files) {
     this.presets = presets || {};
     if (store && this.storage?.store === store && this.storage.base !== undefined) { this.render(); return; }
     this.storage = store ? new SetlistStore(store) : null;
     if (this.storage) {
-      try { const data = await this.storage.read(); if (!this.dirty) this.data = data; }
+      try { const data = await this.storage.read(files); if (!this.dirty) this.data = data; }
       catch (e) { this.ui.error(e.message); }
     }
     this.render();
@@ -73,6 +73,6 @@ export class SetlistView {
     if (!this.data.order.length) order.append(el('p', 'Add songs from the library, then arrange them in performance order. A song may appear more than once.', 'hint'));
     const onPedal = el('div', null, 'actions'); onPedal.append(write, remove); order.append(onPedal);
     if (!this.storage) order.append(el('p', 'Connect the pedal to save or remove its setlist.', 'hint'));
-    order.append(el('p', 'On the pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST. The setlist is the LIST screen: turn PARA back from block 1 (the pedal also starts there). Tap the footswitch for the next part; press PARA for the next song. FOOTSWITCH → HOLD sets a footswitch hold: Tuner (default) or Back (the previous part). The first and last parts stop at the ends of the setlist.', 'hint'));
+    order.append(el('p', 'On the pedal: GLOBAL SETTINGS → DISPLAY → LIST → SETLIST. The setlist is the LIST screen: turn PARA back from block 1 (the pedal also starts there). Tap the footswitch for the next part. Turn PARA to pick a song: the sound stays until you tap the footswitch or press PARA. With no song picked, press PARA for the effects. DISPLAY → LOOP: SONG repeats the parts of the song, SETLIST goes on to the next song. FOOTSWITCH → HOLD sets a footswitch hold: Tuner (default), Back (the previous part) or Song (the next song).', 'hint'));
   }
 }

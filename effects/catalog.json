@@ -787,6 +787,13 @@
       "folder": "effects/basseq",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "klonos",
+      "type_id": 117,
+      "folder": "effects/klonos",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

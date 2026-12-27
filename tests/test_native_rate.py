@@ -11,7 +11,7 @@ LIMIT=1.2      # dB in any band
 WIDER=3.5      # for WIDE
 # Reverbs and echoes: each tone meets other echoes when a length rounds to whole samples. HLPF: its high-pass set to
 # 15 kHz is closer to the top at 44.1 kHz, where a digital filter's slope is steeper.
-WIDE={b'SPACE',b'SHIMMER',b'REVERSE',b'DUCKVERB',b'HLPF'}
+WIDE={b'SPACE',b'SHIMMER',b'REVERSE',b'DUCKVERB',b'HLPF',b'HORSE'}   # HORSE: its OS switch (added 2026-12-26) runs the dirt path at the oversampled modes under the level settings, and the modes shift the band levels
 
 class NativeRateTests(unittest.TestCase):
     def test_every_effect_keeps_its_level_and_tone(self):
