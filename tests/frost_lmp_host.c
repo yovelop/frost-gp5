@@ -996,6 +996,7 @@ int main(int argc, char **argv)
         {"key_size", s_key_size}, {"collisions", s_collisions}, {"fuzz", s_fuzz},
         {"fuzz_mid", s_fuzz_mid}};
     unsigned i;
+    (void)sent_total; (void)phone_has_key;   /* kept for the pedal's own diagnostics; the tests read the counters from the firmware's report */
     if (argc < 2) return 2;
     rng_state = argc > 2 ? strtoull(argv[2], 0, 10) * 2654435761u + 1 : 88172645463325252ull;
     now_ms = 1000;

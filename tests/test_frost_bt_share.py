@@ -156,7 +156,9 @@ class MemoryMap(unittest.TestCase):
             obj = Path(d) / 'share.o'
             subprocess.run([cc, '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror', '-Wpedantic', '-c', str(C / 'frost_bt_share.c'), '-o', str(obj)], check=True, capture_output=True)
             nm = subprocess.run(['nm', str(obj)], capture_output=True, text=True)
-            if nm.returncode == 0: self.assertEqual(nm.stdout.strip(), '')
+            if nm.returncode == 0:
+                syms = [l for l in nm.stdout.splitlines() if l.strip() and '@feat.00' not in l]
+                self.assertEqual('\n'.join(syms).strip(), '')
 
 
 class SharedRadio(unittest.TestCase):

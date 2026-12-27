@@ -54,6 +54,7 @@ uint32_t btc_host_read(uint32_t a)
 }
 void btc_host_write(uint32_t a, uint32_t v)
 {
+    (void)resets;   /* the reset count is bookkeeping for the pedal's own diagnostics; the host report comes from frost_btc.c */
     if (a == IRQ_CLEAR) { pend &= ~v; return; }
     if (a == CTRL) { if (v >> 30) { stuck = 0; resets++; } v &= ~(3u << 30); }
     if (a == RX_FIRST) rx_at = 0;

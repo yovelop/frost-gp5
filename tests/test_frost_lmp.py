@@ -28,7 +28,7 @@ class LinkManager(unittest.TestCase):
         cls.prog, cls.sanitized = build_program('frost_lmp_host', 'frost_lmp_host.c')
 
     def run_scenario(self, name, *args, env=None):
-        e = dict(os.environ, ASAN_OPTIONS='detect_leaks=1', UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1', **(env or {}))
+        e = dict(os.environ, ASAN_OPTIONS='detect_leaks=1' if os.name != 'nt' else 'detect_leaks=0', UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1', **(env or {}))
         r = subprocess.run([str(self.prog), name, *map(str, args)], capture_output=True, text=True, env=e, timeout=600)
         self.assertEqual(r.returncode, 0, r.stdout+r.stderr[-3000:])
         self.assertFalse(r.stderr, r.stderr[-3000:])
@@ -79,6 +79,8 @@ class LinkManager(unittest.TestCase):
                 subprocess.run([cc, '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror', '-Wpedantic', '-c',
                                 str(ROOT/'firmware/controller'/src), '-o', str(obj)], check=True, capture_output=True)
                 nm = subprocess.run(['nm', str(obj)], capture_output=True, text=True)
-                if nm.returncode == 0: self.assertEqual(nm.stdout.strip(), '', src)
+                if nm.returncode == 0:
+                    syms = [l for l in nm.stdout.splitlines() if l.strip() and '@feat.00' not in l]
+                    self.assertEqual('\n'.join(syms).strip(), '', src)
 
 if __name__ == '__main__': unittest.main()

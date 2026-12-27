@@ -44,7 +44,7 @@ def build_program(name, source):
     raise RuntimeError('\n'.join(errors))
 
 def run_lines(program, lines):
-    env = dict(os.environ, ASAN_OPTIONS='detect_leaks=1:abort_on_error=0', UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
+    env = dict(os.environ, ASAN_OPTIONS=('detect_leaks=1:abort_on_error=0' if os.name != 'nt' else 'detect_leaks=0:abort_on_error=0'), UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
     r = subprocess.run([str(program)], input=''.join(l+'\n' for l in lines), capture_output=True, text=True, env=env)
     if r.returncode != 0 or r.stderr: raise AssertionError('driver failed: '+r.stderr[-3000:])
     return r.stdout.split('\n')[:len(lines)]
