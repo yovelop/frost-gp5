@@ -2,17 +2,22 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.19.0';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.19.0';
-import { keepName } from './i18n.js?v=1.19.0';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.19.0';
-import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.19.0';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.19.0';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.19.0';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.19.0';
-import { ICONS } from './color_icons.js?v=1.19.0';
-import { tempo as globalTempo } from './tempo.js?v=1.19.0';
-import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.19.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.21.18';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.21.18';
+import { keepName } from './i18n.js?v=1.21.18';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.21.18';
+import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.21.18';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.21.18';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.21.18';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.21.18';
+import { ICONS } from './color_icons.js?v=1.21.18';
+import { tempo as globalTempo } from './tempo.js?v=1.21.18';
+import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.18';
+import { showPhoneControls } from './phone_sections.js?v=1.21.18';
+import { valueBubble } from './value_bubble.js?v=1.21.18';
+/** A phone-sized window (the layout of mobile.css). */
+const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
+const lowScreen = () => window.innerHeight <= 500 && window.innerWidth >= 560;   // a phone on its side, not an upright one shortened by its keyboard
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -214,6 +219,15 @@ export function compactValue(p, v) {
 }
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// The browser copies the selected label into the trigger. Only that copy gets clipped.
+function addWorkbenchSelectTrigger(select) {
+  if (!workbench() || !globalThis.CSS?.supports('appearance', 'base-select')) return;
+  const button = el('button'), label = el('selectedcontent');
+  button.type = 'button';
+  keepName(label);
+  button.append(label);
+  select.prepend(button);
+}
 
 /**
  * The live editor: a six-block chain strip and an inspector for the selected
@@ -224,6 +238,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 /** A pedal family's code, for a tag too narrow for its name (catalog.categories order). */
 const FAMILY_CODE = ['OD', 'DST', 'DLY', 'REV', 'MOD', 'EQ', 'CAB', 'AMP', 'PIT'];   // the firmware picker's tags (slot_editor.h)
 const WORKBENCH_FAMILY = ['DRIVE', 'DIST', 'DELAY', 'REVERB', 'MOD', 'DYN/EQ', 'UTILITY', 'AMP', 'PITCH'];
+const BLOCK_TRASH_ICON = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.2 5.5l.9 11h7.8l.9-11M8.4 8.5v5.5M11.6 8.5v5.5"/></svg>';
 const workbenchIcon = eff => {
   const amp = '<rect x="6" y="13" width="36" height="28" rx="3"/><path d="M6 23h36M13 13V9h22v4M12 29h24M12 34h24"/><circle cx="13" cy="18" r="1"/><circle cx="20" cy="18" r="1"/><circle cx="27" cy="18" r="1"/>';
   const layers = '<path d="m7 16 17-9 17 9-17 9zM7 24l17 9 17-9M7 32l17 9 17-9"/>';
@@ -260,14 +275,19 @@ export class LiveView extends EventTarget {
     this.fxDialog = document.getElementById('fx-dialog');
     const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
     on('fx-close', () => this.closeLibrary());
-    on('fx-prev', () => { this.fxPage--; this.renderLibrary(); });
-    on('fx-next', () => { this.fxPage++; this.renderLibrary(); });
+    on('fx-prev', () => { this.fxPage--; this.paginate(); });
+    on('fx-next', () => { this.fxPage++; this.paginate(); });
     // The chain is sized to the space it has: every block fits, whatever the window.
-    if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
+    if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.paginate(); }).observe(strip.parentElement);
     // Skin · Frost: the effects palette beside the chain; its effects are dragged into the chain (free chain, up to N blocks).
     this.palette = document.getElementById('fx-palette'); this.fxpCategory = -1;
     this.fxpSearch = document.getElementById('fxp-search');
     this.fxpSearch?.addEventListener('input', () => this.renderPalette());
+    this.fxpCategorySelect = document.getElementById('fxp-category');
+    this.fxpCategorySelect?.addEventListener('change', event => {
+      this.fxpCategory = Number(event.currentTarget.value);
+      this.renderPalette();
+    });
     // Insert, move or replace: where a drag over the chain lands is worked out from the pointer across the whole row (the gaps
     // between the blocks included), so an effect can go before the first block, between any two, or after the last one.
     const row = strip.parentElement;
@@ -346,7 +366,9 @@ export class LiveView extends EventTarget {
     this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
     this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
-    this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
+    this.fxPage = 0; this.renderLibrary();
+    // on a phone the search field waits for a tap: focusing it opens the keyboard, which covers half the effects
+    if (phone()) this.fxDialog.querySelector('.fx-dialoghead button')?.focus({ preventScroll: true }); else this.fxSearch.focus();
   }
   closeLibrary() { if (this.fxDialog?.open) this.fxDialog.close(); }
   paletteShown() { return workbench() && !!this.palette && (typeof this.palette.getClientRects !== 'function' || this.palette.getClientRects().length > 0); }
@@ -367,6 +389,14 @@ export class LiveView extends EventTarget {
       filters.append(b);
     });
     for (const b of filters.children) b.setAttribute('aria-pressed', Number(b.dataset.category) === this.fxpCategory);
+    const categorySelect = this.fxpCategorySelect;
+    if (categorySelect) {
+      if (!categorySelect.options.length) {
+        categorySelect.add(new Option('All', -1));
+        catalog.categories.forEach((name, index) => categorySelect.add(new Option(name, index)));
+      }
+      categorySelect.value = String(this.fxpCategory);
+    }
     const q = (this.fxpSearch?.value || '').trim().toLowerCase();
     const ids = [...new Set(catalog.picker.flat())].filter(t => { const e = catalog.effects[t]; return e && t !== EMPTY && (this.fxpCategory < 0 || e.category === this.fxpCategory) && findText(t).includes(q); });
     ids.sort((a, b) => catalog.effects[a].category - catalog.effects[b].category);
@@ -428,6 +458,14 @@ export class LiveView extends EventTarget {
     store.subscribeSend(on => { send.checked = on; });
     if (host === bar) bar.append(box); else host.prepend(box);
     this._edTempo = box;
+    // A skin change moves the pill to that skin's place (it is built once, for the skin the page opened with).
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('skinchange', () => this.placeTempoControl());
+  }
+  placeTempoControl() {
+    const box = this._edTempo, bar = document.querySelector('#view-live .editor-heading .headingbuttons');
+    const host = isPoster() ? document.querySelector('.topright') : bar;
+    if (!box || !host || box.parentElement === host) return;
+    if (host === bar) bar.append(box); else host.prepend(box);
   }
   /** Blocks in the board, sized from the room in it: every block, the amp and the cabinet included, is a pedal (a tall 100 x 175
    *  box; the Color skins have three widths). Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
@@ -436,7 +474,7 @@ export class LiveView extends EventTarget {
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     if (workbench()) {
       for (const b of blocks) { b.style.removeProperty('width'); b.style.removeProperty('height'); b.style.removeProperty('--bw'); }
-      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap');
+      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap'); strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right');
       row.querySelector?.(':scope > svg.cables')?.remove();
       this.drawPaths();
       return;
@@ -447,15 +485,32 @@ export class LiveView extends EventTarget {
     const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind, b.dataset.size), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
-    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
+    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB,
+      minU = phone() && lowScreen() ? 100 : 196;   // a phone on its side is low: whole pedals, smaller
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
       gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them
       U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, isPoster() ? Infinity : 380));   // the poster: as big as the board allows
     }
+    // On a phone the poster shows about one pedal at a time and the board slides sideways (mobile.css): a normal pedal takes
+    // 80 % of the width, the widest one in the chain still fits the screen, and the tallest fits the board (the page never scrolls).
+    if (isPoster() && phone()) {
+      const vw = window.innerWidth, widest = Math.max(...blocks.map(b => shape(b)[0] * shape(b)[1]));
+      U = Math.max(minU, Math.min(vw * 0.8 / (66 / 119.3), (vw - 24) / widest, H / tallest));
+      gapPx = Math.max(28, Math.round(0.1 * U));
+      if (lowScreen()) gapPx = Math.max(gapPx, 130 - Math.floor(Math.min(...blocks.map(b => shape(b)[0] * shape(b)[1])) * U));   // room for the 122px row under each pedal (mobile.css)
+    }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
     row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
+    // a phone: the row locks with a pedal in the middle of the screen (mobile.css), so its ends leave room to centre the first
+    // and the last pedal too
+    if (isPoster() && phone() && lowScreen()) strip.style.paddingLeft = strip.style.paddingRight = '34px';   // on its side several fit: from the edge
+    else if (isPoster() && phone()) {
+      const vw = window.innerWidth, wOf = b => parseFloat(b.style.width) || 0;
+      strip.style.paddingLeft = `${Math.max(0, Math.round((vw - wOf(blocks[0])) / 2))}px`;
+      strip.style.paddingRight = `${Math.max(0, Math.round((vw - wOf(blocks[n - 1])) / 2))}px`;
+    } else { strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right'); }
     // Skin · Poster: the board photo (gear/poster-board.webp) scales with the pedals, so a pedal always covers the same share
     // of it: a pedal is two rail pitches tall (the red frame on the user's reference), here 48.2 % of the photo's height
     // (rails 168 px apart in its 732), centred on the gap between two rails at 58.2 % of its height (color-poster.css).
@@ -470,6 +525,12 @@ export class LiveView extends EventTarget {
       stage.style.setProperty('--pp-board-y', `${Math.round(y)}px`);
     }
     this.drawPaths();
+  }
+  /** this.paths and this.lanes for the loaded blocks in signal order (chain_paths.js). */
+  computePaths(c, shown) {
+    const slots = shown.filter(s => catalog.effects[c.types[s]]);
+    const r = chainPaths(slots.map(s => c.types[s]));
+    this.paths = { slots, ...r }; this.lanes = new Map(slots.map((s, i) => [s, r.lanes[i]]));
   }
   /** The routes of SPLIT, RAINSEL and LINESEL under the blocks (chain_paths.js): rails from INPUT, between blocks and
    *  to OUTPUT, drawn in the board's padding (made deep enough for them), scrolling with the row. */
@@ -523,7 +584,9 @@ export class LiveView extends EventTarget {
     live.loadPreset = async (...a) => { try { return await load(...a); } finally { if (this.live === live) this.clearHistory(); } };
     const c = await this.live.chain();
     if (!c) { this.live = null; return false; }
-    this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
+    this.selected = c.order[0]; this.refusalsSeen = c.refusals;
+    await this.renderOwned(c);   // read the blocks even while another reading holds the poll: the first board shows the pedal's own values
+    this.poll(); return true;
   }
   detach() { this.ui?.tuner?.stop(); clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
   /** Pause polling. pause(true) returns a promise that settles when a poll and queued knob values already in flight are over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
@@ -548,7 +611,7 @@ export class LiveView extends EventTarget {
         if (this.lost) { this.lost = false; this.ui.lost(); return; }
       }
       this.poll();
-    }, 1000);
+    }, this.ui.pace?.() ?? 1000);
   }
   /** One poll round; every step re-checks that the page has not paused (or detached) meanwhile. */
   async pollOnce() {
@@ -683,8 +746,8 @@ export class LiveView extends EventTarget {
       if (eff.loadBy?.param === pi) (sw || f).title = costList(catalog, eff);
       f.append(el('span', 'swdown', down)); place(f, c.x, c.y - (F.swH || 14) / 2);
     });
-    // a lever (color.js LEVER, colorFace levers): the bat points at the choice, the choices listed beside it; a press on a
-    // choice picks it, a press on the bat moves to the next one (round). Value, keyboard and 'sync' stay on a <select>.
+    // a lever (color.js LEVER, colorFace levers): the bat stands level with the choice, the choices listed beside it; a press on a
+    // choice picks it, a press on the bat moves one place, and back the other way from the ends. Value, keyboard and 'sync' stay on a <select>.
     (lay.selectors || []).forEach((pi, j) => {
       const p = eff.params[pi], L = F.levers[j], n = p.labels.length, cq = mm => `${(mm * u).toFixed(3)}cqw`, id = `m-${s}-${pi}`;
       const f = el('div', 'field leverfield'), inp = el('select', 'togglevalue'), name = el('label', 'levername', leverName(p)), bat = el('button', 'lever');
@@ -693,8 +756,8 @@ export class LiveView extends EventTarget {
       f.style.left = cq(L.x); f.style.top = cq(L.y); f.style.width = cq(L.w); f.style.height = cq(L.h);
       name.style.fontSize = cq(LEVER.name); name.style.top = cq(L.name.y - L.y - LEVER.name * .8);
       const b = LEVER.bat, bh = b * LEVER_NUT.h;
-      bat.type = 'button'; bat.innerHTML = toggleHtml(); bat.disabled = !editable; bat.tabIndex = -1;
-      Object.assign(bat.style, { left: cq(L.piv.x - L.x - b * LEVER_NUT.x), top: cq(L.piv.y - L.y - bh * LEVER_NUT.y), width: cq(b), height: cq(bh), transformOrigin: `${LEVER_NUT.x * 100}% ${LEVER_NUT.y * 100}%` });
+      bat.type = 'button'; bat.innerHTML = leverHtml(); bat.disabled = !editable; bat.tabIndex = -1;
+      Object.assign(bat.style, { left: cq(L.piv.x - L.x - b * LEVER_NUT.x), top: cq(L.piv.y - L.y - bh * LEVER_NUT.y), width: cq(b), height: cq(bh) });
       const opts = p.labels.map((l, k) => {
         const o = el('button', 'leveropt', l), O = L.opts[k];
         o.type = 'button'; o.tabIndex = -1; o.disabled = !editable; o.style.fontSize = cq(LEVER.opt); o.style.left = cq(O.x - L.x); o.style.top = cq(O.y - L.y - LEVER.opt * .6);
@@ -704,11 +767,12 @@ export class LiveView extends EventTarget {
       });
       const show = () => {
         const v = Math.round(Number(inp.value) - p.min), t = `${p.name}: ${p.labels[v] ?? ''}`;
-        bat.style.transform = `rotate(${(L.opts[v] || L.opts[0]).a.toFixed(1)}deg)`; bat.title = t; bat.setAttribute('aria-label', t);
+        bat.style.setProperty('--k', leverPos(v, n).toFixed(3)); bat.dataset.end = v <= 0 ? 'up' : v >= n - 1 ? 'down' : ''; bat.title = t; bat.setAttribute('aria-label', t);
         opts.forEach((o, k) => o.setAttribute('aria-pressed', String(k === v)));
       };
       const set = k => { if (inp.disabled) return; inp.value = p.min + k; show(); this.queue(s, pi, Number(inp.value)); };
-      bat.onclick = e => { e.stopPropagation(); set((Math.round(Number(inp.value) - p.min) + 1) % n); };
+      let step = 1;
+      bat.onclick = e => { e.stopPropagation(); const v = Math.round(Number(inp.value) - p.min); if (v + step < 0 || v + step >= n) step = -step; set(v + step); };
       inp.addEventListener('change', () => { show(); this.queue(s, pi, Number(inp.value)); });
       inp.addEventListener('sync', show);
       f.append(name, inp, bat, ...opts); show(); kit.append(f);
@@ -847,7 +911,10 @@ export class LiveView extends EventTarget {
     if (!yes) return;
     const f = this.filledOrder(c), i = f.indexOf(s), next = f[i + 1] ?? f[i - 1];
     await this.loadInto(s, EMPTY);
-    if (workbench() && next != null && this.chainState?.types[s] === EMPTY && this.selected === s) await this.select(next);   // keep an effect selected
+    if (this.chainState?.types[s] !== EMPTY) return;   // the pedal did not take it
+    if (workbench() && next != null && this.selected === s) await this.select(next);   // keep an effect selected
+    this.announce(`${eff.name} removed`);
+    this.focusSlot(workbench() ? next : s);   // the neighbouring block, or the add tile when none is left
   }
   async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
   /** Draw the board again as it is (the tuner pedal came or went). */
@@ -862,6 +929,9 @@ export class LiveView extends EventTarget {
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
+    // where the board was scrolled: emptying it sends a sliding row (a phone) back to its first pedal, and with it whoever was
+    // turning a knob or switching a pedal off further along
+    const row = this.strip.parentElement, keepX = row?.scrollLeft || 0;
     this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
     // Skin · Poster shows one free place only (the first): another appears as pedals fill the board, up to the ninth block
     const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
@@ -875,7 +945,7 @@ export class LiveView extends EventTarget {
     if (workbench() && !shown.includes(this.selected)) this.selected = shown[0];
     this.shownOrder = shown;
     // The routes the selectors make (chain_paths.js): the loaded blocks in signal order; empty ones pass the sound through.
-    { const slots = shown.filter(s => catalog.effects[c.types[s]]), r = chainPaths(slots.map(s => c.types[s])); this.paths = { slots, ...r }; this.lanes = new Map(slots.map((s, i) => [s, r.lanes[i]])); }
+    this.computePaths(c, shown);
     if (this.ui.tuner?.shown) this.strip.append(this.ui.tuner.element());   // before the chain; not one of its blocks
     shown.forEach(s => {
       const pos = workbench() ? shown.indexOf(s) : c.order.indexOf(s);
@@ -936,7 +1006,7 @@ export class LiveView extends EventTarget {
         if (isPoster()) {   // Skin · Poster: no state line under the tag; beside it a bin empties the block, and ⋯ stays only for a pedal with more controls than it shows
           const bin = el('button', 'block-trash'); bin.type = 'button'; bin.disabled = !c.editable;
           bin.title = `Remove ${niceName(eff.name)}`; bin.setAttribute('aria-label', `Remove ${eff.name}`);
-          bin.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.8h4v1.7M5.2 5.5l.9 11h7.8l.9-11M8.4 8.5v5.5M11.6 8.5v5.5"/></svg>';
+          bin.innerHTML = BLOCK_TRASH_ICON;
           bin.onclick = e => { e.stopPropagation(); this.removeBlock(c, s, eff); };
           // the tag is the family's code as the pedal's screen shows it (DLY), with the firmware's colour for the dot; it still opens the effects
           const cat = Math.max(0, Math.min(8, eff.category | 0)), fam = String(catalog.categories?.[eff.category] || '').split(' /')[0], code = join ? 'A+B' : FAMILY_CODE[eff.category] || fam.slice(0, 3);
@@ -999,7 +1069,12 @@ export class LiveView extends EventTarget {
       b.ondragend = () => this.clearDrag();
       if (workbench()) {   // the row works out insert / move / replace for the whole chain (constructor, dropTarget)
         if (empty) b.setAttribute('aria-label', `Add an effect at the end of the chain (${filled.length} of ${c.order.length} blocks in use)`);
-        b.onclick = async () => { await this.select(s); if (empty && c.editable) this.openLibrary(true); };
+        b.onclick = async () => {
+          await this.select(s);
+          if (this.selected !== s) return;
+          if (empty && c.editable) this.openLibrary(true);
+          else if (!empty) showPhoneControls({ keepScroll: true });
+        };
         this.strip.appendChild(b); return;
       }
       b.ondragover = e => {
@@ -1022,7 +1097,8 @@ export class LiveView extends EventTarget {
     });
     this.moreSlot = null;
     this.layoutChain();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.layoutChain());   // once the page has laid the board out
+    if (row && keepX) row.scrollLeft = keepX;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.layoutChain(); if (row && keepX && row.scrollLeft !== keepX) row.scrollLeft = keepX; });   // once the page has laid the board out
     this.renderLibrary(); this.renderPalette();
     if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
@@ -1056,6 +1132,9 @@ export class LiveView extends EventTarget {
     this.joinLevels(s);
     if (placed) this.record({ kind: 'insert', s, p: 0, from: was, to, type: t });
     else { this.record({ kind: 'type', s, p: 0, from: EMPTY, to: t, before: null }); this.ui.refused?.('The effect was added, but the pedal did not move it into place. Drag it where you want it.'); }
+    this.announce(`${catalog.effects[t].name} added in block ${this.blockNumber(s)}`);
+    this.focusSlot(s);
+    showPhoneControls();
     return true;
   }
   /** Skin · Frost: move loaded block `slot` to gap `k` of the loaded blocks (as dropTarget counts them). */
@@ -1082,7 +1161,15 @@ export class LiveView extends EventTarget {
     if (from === t) return;
     this.fxResults.setAttribute('aria-busy', 'true');
     const before = this.snap(s, from), no = refusal(catalog, this.chainState.types, this.vals, s, t);
-    try { if (await this.act(() => this.live.setType(s, t), 'effect', true, no && this.refusalText(no, t, undefined, s))) { this.record({ kind: 'type', s, p: 0, from, to: t, before }); this.joinLevels(s); } } finally { this.fxResults.removeAttribute('aria-busy'); }
+    try { if (await this.act(() => this.live.setType(s, t), 'effect', true, no && this.refusalText(no, t, undefined, s))) { this.record({ kind: 'type', s, p: 0, from, to: t, before }); this.joinLevels(s); this.announceLoad(from, t, s); } } finally { this.fxResults.removeAttribute('aria-busy'); }
+  }
+  /** Tell a screen reader what a library pick or a drop did, and keep the focus on the block (a removal says its own line). */
+  announceLoad(from, t, s) {
+    const was = catalog.effects[from], now = catalog.effects[t];
+    if (t === EMPTY || !now) return;
+    this.announce(was && from !== EMPTY ? `${was.name} replaced by ${now.name}` : `${now.name} added in block ${this.blockNumber(s)}`);
+    this.focusSlot(s);
+    showPhoneControls();
   }
   /** A RAINSEL just put after an open SPLIT joins its two paths: DRY (path A) and WET (path B) go to 100, so joining keeps
    *  SPLIT's levels (the pedal does the same when the RAINSEL is picked on it). */
@@ -1114,7 +1201,12 @@ export class LiveView extends EventTarget {
     if (order.join() === was.join()) return;
     this.selected = slot;
     const done = this.act(() => this.live.setOrder(order), 'order', true);
-    done.then(ok => { if (ok) this.record({ kind: 'order', s: slot, p: 0, from: [...was], to: order }); });
+    const name = catalog?.effects[this.chainState.types[slot]]?.name;
+    done.then(ok => {
+      if (!ok) return;
+      this.record({ kind: 'order', s: slot, p: 0, from: [...was], to: order });
+      if (name) { this.announce(`${name} moved to block ${this.blockNumber(slot)}`); this.focusSlot(slot); }
+    });
     return done;
   }
   /**
@@ -1169,7 +1261,7 @@ export class LiveView extends EventTarget {
       b.classList.toggle('off', !on);
       b.querySelector('.block-sw')?.setAttribute('aria-checked', on);
       const t = b.querySelector('.block-state-text'); if (t && eff) t.textContent = stateText(eff, on);
-      if (eff) b.setAttribute('aria-label', `Block ${this.chainState.order.indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);
+      if (eff) b.setAttribute('aria-label', `Block ${(workbench() && this.shownOrder ? this.shownOrder : this.chainState.order).indexOf(s) + 1}: ${eff.name}, ${on ? 'on' : 'off'}`);   // the place the board shows, as render() numbers it
     }
     if (this.stripSlot() === s) this.paintStrip(on);
   }
@@ -1260,6 +1352,9 @@ export class LiveView extends EventTarget {
       return;
     }
     if (e.key === 'Enter' && t === blk) { e.preventDefault(); blk.click(); return; }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && t === blk && this.chainState?.editable && catalog?.effects[this.chainState.types[slot]]) {
+      e.preventDefault(); this.removeBlock(this.chainState, slot, catalog.effects[this.chainState.types[slot]]); return;
+    }
     if ((e.key === 'm' || e.key === 'M') && !e.altKey && this.chainState && slot != null && !t.closest?.('dialog')) {   // M: the model picker
       e.preventDefault(); this.select(slot).then(() => this.openLibrary(!catalog.effects[this.chainState.types[slot]])); return;
     }
@@ -1275,19 +1370,37 @@ export class LiveView extends EventTarget {
     e.preventDefault();
     this.select(order[next]).then(() => this.strip.querySelector(`[data-slot="${order[next]}"]`)?.focus());
   }
+  /** The block's number as the board shows it (Skin · Frost counts the loaded effects only). */
+  blockNumber(s, c = this.chainState) { return (workbench() ? this.filledOrder(c) : c?.order || []).indexOf(s) + 1; }
+  /** Say one short line to a screen reader through the page's #sr-announce region. It is emptied first, so the same line is read again. */
+  announce(text) {
+    const r = globalThis.document?.getElementById?.('sr-announce');
+    if (!r) return;
+    const n = this.said = (this.said || 0) + 1;
+    r.textContent = '';
+    setTimeout(() => { if (n === this.said) r.textContent = text; }, 60);
+  }
+  /** Keyboard focus on block `s` of the board, or on its last block (the add tile) when `s` is not shown. */
+  focusSlot(s) {
+    const b = (s != null && this.strip?.querySelector?.(`[data-slot="${s}"]`)) || [...(this.strip?.querySelectorAll?.('.block') || [])].pop();
+    b?.focus?.();
+  }
   async select(s) {
     this.selected = s;
     for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     this.renderLibrary();
     if (this.stripSlot() !== this.stripShown) await this.renderInspector();   // Frost follows selection; the legacy strip keeps its amp/cabinet rule
+    const c = this.chainState, eff = c && catalog?.effects[c.types[s]];
+    if (eff) this.announce(`${eff.name}, block ${this.blockNumber(s)} of ${workbench() ? this.filledOrder(c).length : c.order.length}`);
   }
 
   renderLibrary() {
-    if (!catalog || !this.chainState) return;
+    if (!catalog || !this.chainState || this.fxDialog?.open === false) return;   // closed: openLibrary renders it
     const c=this.chainState,s=this.selected,pos=c.order.indexOf(s),current=c.types[s];
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
-      const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      const b=el('button','fx-filter',i<2?name:'');b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      if(i>=2){const sh=el('span','fxf-short',FAMILY_CODE[i-2]);sh.dataset.i18nSkip='';b.append(el('span','fxf-long',name),sh);b.title=name;}   // a phone shows the pedal's own short tags (mobile.css)
       if(i>=2&&SCREEN_COLORS[i-2]){const d=el('span','fx-dot');d.style.background=SCREEN_COLORS[i-2];b.prepend(d);}   // the category's colour on the pedal's screen (shown on the poster skin)
       b.onclick=()=>{this.fxCategory=i-2;this.fxPage=0;this.renderLibrary();};filters.append(b);
     });
@@ -1302,14 +1415,14 @@ export class LiveView extends EventTarget {
     const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory<0||e.category===this.fxCategory))&&findText(t).includes(q);}),favs);
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
     const room=roomFor(catalog,c.types,this.vals,s);
-    this.fxResults.replaceChildren();
+    const cards=[];this.fxResults.replaceChildren();
     for(const t of ids){
       const e=catalog.effects[t],b=el('button','fx-card'),isFav=favs.includes(t);b.type='button';b.dataset.effect=t;b.style.setProperty('--effect-color',effectColor(catalog,e.category));b.disabled=!c.editable;if(t===current){b.classList.add('current');b.setAttribute('aria-current','true');}
       // Drag the card onto any block in the chain to load it there.
       b.draggable=c.editable;
       b.ondragstart=ev=>{this.dragEffect=t;this.dragging=null;b.classList.add('dragging');ev.dataTransfer.effectAllowed='copy';ev.dataTransfer.setData('text/plain',e.name);};
       b.ondragend=()=>this.clearDrag();
-      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(t,e,catalog.colors[e.category],true);
+      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');b.drawArt=()=>{art.innerHTML=gearSvg(t,e,catalog.colors[e.category],true);};
       const info=el('span','fx-info');info.append(el('strong','',niceName(e.name)),el('small','',catalog.categories[e.category]));
       const cost=costText(catalog,e),no=refusal(catalog,c.types,this.vals,s,t),why=no&&this.refusalText(no,t,room,s);
       if(cost){const load=el('span','fx-load',no?.kind==='onecab'?`One ${catalog.effects[no.with].short} block`:no?.kind==='shared'||no?.kind==='tail'?`Shares with ${catalog.effects[no.with].short}`:no?.kind==='memory'?'No memory left':cost);if(no)load.classList.add('tight');else if(e.offDsp)load.title=offDspText;info.append(load);}
@@ -1327,12 +1440,12 @@ export class LiveView extends EventTarget {
       b.setAttribute('aria-label',`${e.name}, ${t===current?'currently loaded':'load into slot '+(pos+1)}${cost?`, ${cost}`:''}${why?`. ${why}`:''}`);
       b.title=t===current?'Loaded in the selected block':why?`${why}${no.kind==='dsp'||!cost?'':` (${cost})`}`:'Click to load into the selected block, or drag onto any block';
       b.onclick=()=>{if(t!==current&&this.selected===s){this.closeLibrary();this.loadInto(s,t);}};
-      this.fxResults.append(b);
+      cards.push(b);
     }
     const tuner=this.ui.tuner&&!favOnly&&(q?'adjabadja tuner utility'.includes(q):this.fxCategory<0||this.fxCategory===6);
-    if(tuner){this.fxResults.append(this.tunerCard());document.getElementById('fx-count').textContent=`${ids.length+1} effects`;}
+    if(tuner){cards.push(this.tunerCard());document.getElementById('fx-count').textContent=`${ids.length+1} effects`;}
     if(!ids.length&&!tuner)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
-    this.paginate();
+    this.paginate(cards);
   }
   /** The tuner among the utilities: it goes on the board beside the chain and loads nothing on the pedal. */
   tunerCard() {
@@ -1383,19 +1496,19 @@ export class LiveView extends EventTarget {
   renderCategories(pos) {
     const all=[...new Set(catalog.picker.flat())].filter(t=>catalog.effects[t]&&t!==EMPTY);
     document.getElementById('fx-count').textContent=`${catalog.categories.length} categories`;
-    this.fxResults.replaceChildren();
+    const cards=[];this.fxResults.replaceChildren();
     catalog.categories.forEach((name,i)=>{
       const mine=all.filter(t=>catalog.effects[t].category===i);
       if(!mine.length)return;
       const e=catalog.effects[mine[0]],b=el('button','fx-card fx-catcard');b.type='button';b.dataset.category=i;b.style.setProperty('--effect-color',effectColor(catalog,i));
-      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(mine[0],e,catalog.colors[i],true);
+      const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');b.drawArt=()=>{art.innerHTML=gearSvg(mine[0],e,catalog.colors[i],true);};
       const info=el('span','fx-info');info.append(el('strong','',name),el('small','',`${mine.length} effect${mine.length===1?'':'s'}`));
       b.append(art,info,el('span','fx-add','›'));
       b.setAttribute('aria-label',`${name}: ${mine.length} effects for slot ${pos+1}`);
       b.onclick=()=>{this.fxCategory=i;this.fxPage=0;this.renderLibrary();this.fxResults.querySelector?.('.fx-card')?.focus();};
-      this.fxResults.append(b);
+      cards.push(b);
     });
-    this.paginate();
+    this.paginate(cards);
   }
   /** Star or unstar an effect, remember it in this browser, and keep focus on its star. */
   toggleFavoriteEffect(t,star) {
@@ -1403,19 +1516,26 @@ export class LiveView extends EventTarget {
     let st=null;try{st=globalThis.localStorage;}catch{}saveFavorites(st,this.favorites);
     this.renderLibrary();
     const again=this.fxResults.querySelector?.(`.fx-card[data-effect="${t}"] .fx-star`);if(again)again.focus();
-    else if(star?.isConnected===false)this.fxSearch.focus();
+    else if(star?.isConnected===false&&!phone())this.fxSearch.focus();   // on a phone that would open the keyboard
   }
-  /** Show the cards a page at a time: as many as fit in the dialog, with ◀ ▶ instead of a scrolling list. */
-  paginate() {
-    const box=this.fxResults,cards=[...box.querySelectorAll?.('.fx-card')||[]],page=document.getElementById('fx-page');
+  /** Show the cards a page at a time: as many as fit in the dialog, with ◀ ▶ instead of a scrolling list. Only the page
+   *  shown is in the document, and a card gets its picture when it is first shown: all the effects at once made a phone stop answering. */
+  paginate(cards=this.fxCards||[]) {
+    this.fxCards=cards;
+    const box=this.fxResults,page=document.getElementById('fx-page');
     const prev=document.getElementById('fx-prev'),next=document.getElementById('fx-next');
-    for(const c of cards)c.hidden=false;
-    if(!page||!this.fxDialog?.open||!cards.length||!box.clientWidth){if(page)page.textContent='';return;}
-    const r=cards[0].getBoundingClientRect(),st=getComputedStyle(box),gx=parseFloat(st.columnGap)||0,gy=parseFloat(st.rowGap)||0;
+    const show=list=>{
+      for(const c of list)if(c.drawArt){c.drawArt();c.drawArt=null;}
+      if(list.length!==box.children?.length||list.some((c,i)=>box.children[i]!==c)){box.replaceChildren();box.append(...list);}
+    };
+    if(!cards.length){if(page)page.textContent='';return;}
+    if(!page||!this.fxDialog?.open||!box.clientWidth){if(page)page.textContent='';show(cards);return;}
+    if(!cards.includes(box.firstElementChild))box.append(cards[0]);   // one card to measure
+    const r=box.firstElementChild.getBoundingClientRect(),st=getComputedStyle(box),gx=parseFloat(st.columnGap)||0,gy=parseFloat(st.rowGap)||0;
     const cols=Math.max(1,Math.floor((box.clientWidth+gx)/(r.width+gx))),rows=Math.max(1,Math.floor((box.clientHeight+gy)/(r.height+gy)));
     const per=cols*rows,pages=Math.max(1,Math.ceil(cards.length/per));
     this.fxPage=Math.max(0,Math.min(this.fxPage,pages-1));
-    cards.forEach((c,i)=>{c.hidden=Math.floor(i/per)!==this.fxPage;});
+    show(cards.slice(this.fxPage*per,(this.fxPage+1)*per));
     page.textContent=`${this.fxPage+1} / ${pages}`;prev.disabled=this.fxPage===0;next.disabled=this.fxPage>=pages-1;
   }
 
@@ -1502,10 +1622,14 @@ export class LiveView extends EventTarget {
   }
   /** Frost workbench: one selected block, its complete controls, and explicit actions. */
   async renderWorkbenchInspector() {
-    const s = this.selected, c = this.chainState;
-    if (!this.live || !c || s == null) return;
-    const d = await this.live.slot(s);
-    if (!workbench() || s !== this.selected || this.chainState?.types[s] !== c.types[s]) return;
+    const s = this.selected, c = this.chainState, live = this.live;
+    if (!live || !c || s == null) return;
+    const current = () => workbench() && this.live === live && s === this.selected && this.chainState?.types[s] === c.types[s];
+    const d = await live.slot(s);
+    if (!current()) return;
+    // Keep the previous panel in place while the pedal reads the cabinet.
+    const cab = d && hasCab(d.type) ? await live.cab(s) : null;
+    if (!current()) return;
     this.inspector.textContent = '';
     this.stripShown = s; this.inspType = d?.type ?? null; this.switchEl = null; this.switchText = null; this.cabSync = null;
     if (!d) { this.inspector.append(el('p', 'noparams', 'Could not read this block from the pedal.')); return; }
@@ -1531,19 +1655,18 @@ export class LiveView extends EventTarget {
       sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
       this.switchText = el('span', '', d.enabled ? 'ON' : 'OFF'); sw.append(el('span', 'stripled' + (d.enabled ? ' lit' : '')), this.switchText); this.switchEl = sw;
     }
-    action(eff ? 'Replace effect' : 'Add effect', eff ? 'Replace effect' : 'Add effect', () => this.openLibrary(!eff), false, 'btn primary small');
-    if (eff) action('Remove', 'Remove this block', () => this.removeBlock(this.chainState, s, eff), false, 'btn ghost small danger');
+    action(eff ? 'Replace effect' : 'Add effect', eff ? 'Replace effect' : 'Add effect', () => this.openLibrary(!eff), false, 'btn primary small workbench-replace');
+    if (eff) {
+      const remove = action('', 'Remove this block', () => this.removeBlock(this.chainState, s, eff), false, 'btn ghost small danger workbench-remove');
+      const icon = el('span', 'phoneonly'); icon.innerHTML = BLOCK_TRASH_ICON;
+      remove.append(el('span', 'deskonly', 'Remove'), icon);
+    }
     head.append(title, actions);
     const box = el('fieldset', 'pedalface workbench-controls' + (d.enabled ? '' : ' bypassed')); box.disabled = !c.editable;
     box.setAttribute('aria-label', eff ? `${eff.name} controls` : 'Empty slot');
     if (eff) {
-      let cabNow = null;
       if (d.type === 33) box.append(this.modelField(s, d.values[0] ?? eff.params[0].initial));
-      if (hasCab(d.type)) {
-        const cab = cabNow = await this.live.cab(s);
-        if (!workbench() || s !== this.selected) return;
-        if (d.type === IR || cab?.number) box.append(cab ? this.cabField(s, cab) : el('p', 'noparams', this.noCabText()));
-      }
+      if (d.type === IR || cab?.number) box.append(cab ? this.cabField(s, cab) : el('p', 'noparams', this.noCabText()));
       const knobs = el('div', 'knobrow');
       let qualityControl = null;
       eff.params.forEach((p, i) => {
@@ -1553,7 +1676,7 @@ export class LiveView extends EventTarget {
         if (p.name === 'QUALITY' && p.labels?.length === 2) { box.dataset.quality = 'true'; qualityControl = control; }
         else knobs.append(control);
       });
-      knobs.style.setProperty('--n', Math.max(1, knobs.children.length)); this.showCabKnobs(s, cabNow, knobs);
+      knobs.style.setProperty('--n', Math.max(1, knobs.children.length)); this.showCabKnobs(s, cab, knobs);
       box.append(knobs);
       if (qualityControl) box.append(qualityControl);
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
@@ -1612,6 +1735,7 @@ export class LiveView extends EventTarget {
   }
   modelField(s,value) {
     const row=el('label','picker'), sel=this.modelSelect(s,value);
+    addWorkbenchSelectTrigger(sel);
     row.append(el('span','inputlabel','MODEL'),sel);
     return row;
   }
@@ -1658,6 +1782,7 @@ export class LiveView extends EventTarget {
     sel.setAttribute('aria-label','CAB');
     for(const [i,text,own] of this.cabChoices(s,cab))sel.add(keepName(new Option(text,i),own));
     if(this.ui.addFile && this.chainState?.types?.[s]!==NAM)sel.add(new Option('Add a cabinet…','add'));
+    addWorkbenchSelectTrigger(sel);
     const show=c=>{
       const options=sel.options || sel.children;
       for(const [i,text,own] of this.cabChoices(s,c)){options[i].text=text;keepName(options[i],own);}
@@ -1691,13 +1816,14 @@ export class LiveView extends EventTarget {
     const at = e => { const r = track.getBoundingClientRect(); return p.max - Math.min(1, Math.max(0, (e.clientY - r.top) / (r.height || 1))) * span; };
     show(); inp.addEventListener('sync', show);
     inp.addEventListener('input', () => { show(); this.queue(s, i, Number(inp.value)); });
-    let drag = false;
+    let drag = false, bubble = null;
     track.addEventListener('pointerdown', e => {
       if (inp.matches(':disabled') || e.button) return;
       e.preventDefault(); e.stopPropagation(); inp.focus({ preventScroll: true });
       track.setPointerCapture(e.pointerId); drag = true; this.controlDrag = inp; row.classList.add('sliding'); set(at(e));
+      bubble = valueBubble(e, cap, () => formatValue(p, Number(inp.value)));
     });
-    track.addEventListener('pointermove', e => { if (drag) set(at(e)); });
+    track.addEventListener('pointermove', e => { if (drag) { set(at(e)); bubble(e); } });
     const end = () => { drag = false; if (this.controlDrag === inp) this.controlDrag = null; row.classList.remove('sliding'); };
     track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end); track.addEventListener('lostpointercapture', end);
     track.addEventListener('wheel', e => {
@@ -1779,16 +1905,17 @@ export class LiveView extends EventTarget {
     };
     show(); inp.addEventListener('sync', show);
     inp.addEventListener('input', () => { show(); this.queue(s, i, Number(inp.value)); });
-    let drag = null;
+    let drag = null, bubble = null;
     knob.addEventListener('pointerdown', e => {
       if (inp.matches(':disabled') || e.button) return;
       e.preventDefault(); inp.focus({ preventScroll: true });
       knob.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: Number(inp.value) }; this.controlDrag = inp; knob.classList.add('turning');
+      bubble = valueBubble(e, knob, () => inp.getAttribute('aria-valuetext'));
     });
     knob.addEventListener('pointermove', e => {
       if (!drag) return;
       const px = e.shiftKey ? 600 : 160;          // pixels for a full sweep
-      set(drag.v + (drag.y - e.clientY) / px * span);
+      set(drag.v + (drag.y - e.clientY) / px * span); bubble(e);
     });
     const end = () => { drag = null; if (this.controlDrag === inp) this.controlDrag = null; knob.classList.remove('turning'); };
     knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end); knob.addEventListener('lostpointercapture', end);

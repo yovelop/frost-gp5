@@ -17,7 +17,7 @@ The website's JavaScript cache version is independent of firmware releases.
 A fork or test build can say which image it is on the pedal: set
 `FROST_BUILD_TAG` (1 to 6 uppercase letters or digits) before staging, for
 example `FROST_BUILD_TAG=F1216` for a 16 December image. GLOBAL SETTINGS >
-SYSTEM > VERSION then shows `0.4.0-F1216`; `FROST_VERSION`, the filenames and
+SYSTEM > VERSION then shows `0.5.0-F1216`; `FROST_VERSION`, the filenames and
 the manifest keep the base version. A tagged display must fit 12 characters.
 
 After installing the Linux/WSL prerequisites in section 1 and Node.js 22+ on
@@ -370,9 +370,11 @@ custom cabinet slots. Cabinet and global settings formats are unchanged. In
 version 4 the NAM block's MODEL names a stored capture; with a NAM in the chain the second
 reference is the IR block's. Version 5, in 48 kHz test builds, also kept 20 cabs next to 30 captures.
 
-Version 3 records of regular Frost load as they are, with the NAM block off. The
-firmware does not convert six-slot `pst-*` or eight-parameter `psn-*` presets: it
-leaves them alone and refuses to save until Frost 0.3.0 has converted them.
+Version 3 records of regular Frost load as they are, with the NAM block off. At
+its start the firmware converts six-slot `pst-*` and eight-parameter `psn-*`
+presets (Frost 0.1 and 0.2) to version 3 records, only into empty places, and
+removes an old file once every place it covers is written. (0.4.0 did not: it showed
+them as empty and refused to save beside them.)
 Regular Frost shows version 4 records as empty places.
 The website and Python tools read record versions 1 to 4 and convert for
 the connected pedal. A preset using more than eight parameters is refused
@@ -433,8 +435,20 @@ uses the existing MIDI handler with separate USB/BLE SysEx parser storage.
 Short device checks have exercised USB recording/playback with a BLE MIDI
 connection and IR processing, and received MIDI messages over BLE. USB audio/BLE
 remains experimental: long-session audio continuity and heavy-chain headroom
-are not qualified. Host tests do not measure physical real-time load. It supports BLE MIDI, not
-Bluetooth audio streaming. The build in section 6 has both features.
+are not qualified. Host tests do not measure physical real-time load. The build in
+section 6 has these features and Bluetooth audio.
+
+### Bluetooth audio
+
+The build in section 6 includes Frost's own Bluetooth
+Classic link: a phone plays music into the pedal's sound as "Frost Audio" while
+Bluetooth MIDI goes on as "Frost MIDI". `--no-bluetooth-audio` leaves the link out of a
+local build; `tools/build.py release` always includes it. The randomness its pairing
+uses comes from radio timing: it was measured on one pedal, not proven, and not compared
+across restarts. SYSTEM > BLUETOOTH turns it on and off, and
+turning it on lets a new device pair for two minutes. Up to four paired devices
+are kept in the flash store, whose keys no command reads out.
+`tools/bt_own.py` shows the link's counters over USB.
 
 Native integration tests use `FROST_MEDIA_PLATFORM=/path/to/OpenGP5Media` in
 the environment; without the checkout those integration tests skip.
@@ -528,7 +542,7 @@ deploy, flash, establish audible continuity or approve a stable release.
 ## 10. Publish a preview release and deploy GitHub Pages
 
 The release has one firmware file, `Frost_GP5_<version>.bin`, containing
-USB audio, USB MIDI, BLE MIDI and all effect/preset/IR changes. The matching
+USB audio, USB MIDI, BLE MIDI, Bluetooth audio and all effect/preset/IR changes. The matching
 ZIP contains this same image plus the seven guides and public images.
 This is a preview release. USB audio/BLE and audible preset-switching
 qualification remain open;

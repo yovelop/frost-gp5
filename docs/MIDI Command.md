@@ -5,8 +5,8 @@
 Set your controller to **MIDI channel 1**.
 
 The release firmware also accepts these same
-messages from a BLE MIDI client. It advertises as **Frost**. BLE MIDI is
-wireless control, not Bluetooth audio; firmware installation remains USB-only.
+messages from a BLE MIDI client. It advertises as **Frost MIDI**
+(**Frost** in versions without Bluetooth audio). **Frost Audio** is for music only; firmware installation remains USB-only.
 See [Build Firmware](Build%20Firmware.md) for the profile and qualification status.
 You can use these instructions in a controller editor without typing raw MIDI bytes.
 
@@ -197,13 +197,36 @@ Choose **CC**, channel **1**:
 | Tap note 1/4 / dotted 1/8 / 1/8 | **110** | **0** / **1** / **2** |
 | Footswitch tap target | **111** | **0** SELECTED / **127** GLOBAL |
 | Relative preset step | **113** | **1** Next / **127** Previous |
+| Setlist: previous part / next part | **114** / **115** | **127** once per press |
+| Setlist: previous song / next song | **116** / **117** | **127** once per press |
+| Setlist: go to a song | **118** | **1–64**, its place in the setlist |
 | Utility CC range | **100–127** | Assigned actions as listed above |
-| Unassigned utilities | **112**, **114–127** | Ignored |
+| Unassigned utilities | **112**, **119–127** | Ignored |
 
 Set tuner toggle buttons to alternate **127 / 0**.
 Set tap tempo buttons to send **127 on press** and nothing, or **0**, on
 release. Preset-navigation buttons send **PC 100** or **PC 101** once per press,
 with no release message.
+
+## Setlist: songs and parts
+
+CC 114 to 118 on channel 1 move through the setlist stored on the pedal:
+
+- **CC 114 / 115** go to the previous / next part. After a song's last part, GLOBAL
+  SETTINGS → DISPLAY → **LOOP** decides, as for the footswitch: the same song again
+  (SONG) or the next song (SETLIST).
+- **CC 116 / 117** start the previous / next song at its first part. They go round the
+  ends of the setlist.
+- **CC 118** goes straight to a song: value **6** starts the sixth song of the setlist.
+
+Send **127** once per press for CC 114 to 117; values under 64, a button release of 0
+too, are ignored. CC 118 ignores 0 and numbers past the end of the setlist.
+
+The part loads at once, with no confirmation, and the pedal shows the song card, also
+when LIST is PRESETS. A preset command (PC, CC 113) goes back to the chain and leaves
+the place in the setlist as it was, so one pair of footswitches can step through presets
+and another through songs. The first step after power-on starts the first song, unless
+one already plays. Without a setlist these commands do nothing.
 
 ## Assign an expression pedal
 
@@ -212,8 +235,8 @@ and **CC 103** (zero-based parameter index), then send **CC 101** from the pedal
 CC 101 always scales 0–127 across the target's full range, including controls
 that use raw values through their direct CCs. The target remains until
 reassigned or restarted and follows chain position across patch changes.
-Until a target is assigned, expression controls input volume while no WAH
-with EXP ON is switched on. See [Expression pedal as input volume](#expression-pedal-as-input-volume).
+Until a target is assigned, expression controls input volume while no WAH or
+WHAMMY with EXP ON is switched on. See [Expression pedal as input volume](#expression-pedal-as-input-volume).
 
 Example: sweep **DELAY MIX in block 1**: send **CC 102 = 0**, **CC 103 = 2**,
 then configure the expression pedal for **CC 101**, heel **0**, toe **127**.
@@ -240,10 +263,10 @@ when you swell down. Like the WAH, each new pedal value is reached in a
 straight glide lasting about as long as the gap since the previous one (6 to
 40 ms), so a 128-step pedal swells smoothly instead of stepping. Until the pedal first moves after start-up the volume is full.
 
-While a **WAH** block with **EXP ON** is switched on, the pedal drives the
-WAH instead and the input volume returns to full. Switch the WAH off and the
+While a **WAH** or **WHAMMY** block with **EXP ON** is switched on, the pedal drives
+that block instead and the input volume returns to full. Switch the block off and the
 volume follows the pedal again from where it rests, so rock the pedal toward
-the toe before switching the WAH off if you want full volume straight away.
+the toe before switching it off if you want full volume straight away.
 Sending CC 102 or CC 103 (above) replaces the input volume with that target
 until restart. CC 100 is a separate overall output volume.
 
@@ -255,12 +278,15 @@ is in, while that WAH is switched on. Each new pedal value is reached in a strai
 long as the gap since the previous one (5 to 40 ms), so a pedal that sends
 128 steps sweeps smoothly instead of stepping. A pedal flickering between two
 neighbouring values at rest is ignored. While a WAH with EXP ON is switched
-on, CC 101 goes only to it, not to the input volume or the CC 102/81 target. A
+on, CC 101 goes only to it, not to the input volume or the CC 102/103 target. A
 switched-off WAH keeps tracking the pedal, so it starts where your foot is
 when you switch it on. Until the pedal first moves after start-up,
 and with **EXP OFF**, the WAH stays where its **PEDAL** control is set (a fixed
 "cocked" wah). The pedal's position is not stored in presets, and moving the
 pedal does not change the PEDAL control.
+
+**WHAMMY** with **EXP ON** (the default) follows the same pedal on **CC 101** in the
+same way: heel is no shift, toe is the full INTERVAL.
 
 The pedal position (and the input volume) travels on its own light command to the audio processor,
 not as a parameter write, so sweeping it costs almost nothing even on a full
@@ -354,7 +380,8 @@ controller's switches; save the resulting state as a normal preset if needed.
 Program Change ignores empty preset positions. Preset up/down stops at them, with an
 empty chain, and wraps from 60 to 01. Recall uses one latest-request mailbox: if several recalls arrive
 while busy, the newest replaces the queued request. A queued recall waits for
-the tuner to close and current storage/asset/editor work to finish. A manual
+current storage/asset/editor work to finish. With the tuner open the preset loads silently, the tuner stays
+open, and the preset plays when it closes. A manual
 MIDI/website recall leaves the song card (LIST: SETLIST) for the chain to avoid automatic song-part recall.
 
 Parameter, scene and individual switch messages received during startup,
@@ -372,8 +399,9 @@ pedal to finish loading. See the
 ## Connect a controller
 
 1. Save your presets on the GP-5 first and start at low listening volume.
-2. For **M-VAVE Chocolate Plus**, connect its **USB HOST** port to the GP-5
-   USB port with a data cable and select its host operating mode. Power both
+2. **M-VAVE Chocolate Plus** can connect without a cable: see
+   [Chocolate Plus over Bluetooth](#chocolate-plus-over-bluetooth). With a cable,
+   connect its **USB HOST** port to the GP-5 USB port with a data cable and select its host operating mode. Power both
    devices as their manufacturers require. The Plus has a host interface;
    see the [manufacturer's product page](https://www.sincoaudio.com/product?id=chocolate-plus)
    for its manual. Its ordinary computer/data port is a different connection.
@@ -388,13 +416,31 @@ pedal to finish loading. See the
 
 Frost is a USB MIDI **device**, not a USB host. DIN/TRS MIDI controllers need
 a host/bridge that routes USB MIDI to it. Frost receives BLE MIDI from a
-connected client when SYSTEM → BLUETOOTH is ON. Direct Bluetooth pairing with the Chocolate Plus has not been verified;
-stock Valeton pairing/SysEx instructions do not establish Frost compatibility.
+connected client when SYSTEM → BLUETOOTH is ON.
 USB MIDI receives cable 0, channel 1; BLE MIDI uses channel 1 too. Channel 16
 carries [footswitch gestures](#footswitch-gestures-press-double-press-and-hold).
 Other channels are ignored.
 There is no MIDI learn, channel menu, outgoing MIDI clock or parameter feedback. Do not route the GP-5's own outgoing control messages back
 to its input; that can create feedback.
+
+### Chocolate Plus over Bluetooth
+
+1. On the GP-5, set **SYSTEM → BLUETOOTH** to **ON** (the default).
+2. Switch the Chocolate Plus on near the pedal, with its Bluetooth on. It finds
+   Frost and connects by itself; there is no device list and nothing to pair.
+3. Press a footswitch to check. It sends the same messages as over USB.
+
+It connects again by itself after either device was switched off. The pedal holds
+one Bluetooth MIDI connection at a time: while the Chocolate Plus is connected, a phone
+or the website cannot connect over Bluetooth, and while one of those is connected,
+the Chocolate Plus cannot. If it does not connect, disconnect it from any phone
+first (forget **FootCtrlPlus** in the phone's Bluetooth settings).
+
+A phone can still play music through **Frost Audio** beside it; that combination has not
+been tested on the pedal yet.
+
+This was tested on one Chocolate Plus. Other controllers that connect to a
+Bluetooth MIDI device by themselves may work too, but have not been tested.
 
 ### Check whether a Chocolate Plus footswitch setting survives unplugging
 

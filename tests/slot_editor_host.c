@@ -33,11 +33,11 @@ void gp5_usb_audio_set_direct(int on){host_direct=on!=0;}
 int gp5_usb_audio_direct(void){return (int)host_direct;}
 #endif
 static uint32_t now;
-static uint16_t pixels[160*80];static unsigned bad_blit;
+static uint16_t pixels[160*80];static unsigned bad_blit,host_blits;
 uint32_t gp5_ms(void){return now;}
 void gp5_text(unsigned row,const char *s){(void)row;(void)s;bad_blit=1;}
 void gp5_blit(unsigned x,unsigned y,unsigned w,unsigned h,const uint16_t *p)
-{unsigned i,j;if(x+w>160 || y+h>80){bad_blit=1;return;}for(j=0;j<h;++j)for(i=0;i<w;++i)pixels[(y+j)*160+x+i]=p[j*w+i];}
+{unsigned i,j;++host_blits;if(x+w>160 || y+h>80){bad_blit=1;return;}for(j=0;j<h;++j)for(i=0;i<w;++i)pixels[(y+j)*160+x+i]=p[j*w+i];}
 /* Controller flash files run A, simulated (flash_files.h reads it memory-mapped). */
 static uint8_t host_files[33u*4096u];static unsigned host_rx_resets,host_flash_ops,host_flash_cut,host_flash_cut_bytes;
 /* Power-cut injection: after host_flash_cut operations (0 = never) flash stops changing;
@@ -65,6 +65,7 @@ static unsigned host_backlight=100;void gp5_backlight_duty(unsigned percent){hos
 int gp5_flash_erase_begin(uint32_t a,uint32_t budget){(void)budget;return gp5_flash_erase(a);}
 int gp5_flash_program_begin(uint32_t a,const uint32_t *src,unsigned n,uint32_t budget){(void)budget;return (a&255u)+n>256u?-1:gp5_flash_program(a,src,n);}
 int gp5_flash_service(uint32_t budget){(void)budget;return 0;}
+void led_set_effect(uint32_t on){(void)on;}
 #endif
 #define FROST_SLOT_EDITOR 1
 #include "../firmware/controller/firmware.c"
@@ -208,6 +209,8 @@ API void ge_reconnect(void){fw_dsp_ready();}
 API void ge_dsp_reset(void){dsp_init();fw_dsp_ready();}
 API unsigned ge_client_bytes(void){return sizeof(FrostEditor);}
 API unsigned ge_paint(void){unsigned i;for(i=0;i<11;++i)if(!fw_draw(0,0))return bad_blit;return 2;}
+API unsigned ge_blits(void){unsigned n=host_blits;host_blits=0;return n;}   /* bands sent since the last call */
+API int ge_screen_is_frame(void){return memcmp(pixels,framebuffer,sizeof pixels)==0;}   /* the panel shows the whole render */
 API unsigned ge_pixel(unsigned i){return i<12800?pixels[i]:0;}
 API int ge_queue(unsigned slot,unsigned p,int value){return editor_queue_parameter(&editor,slot,p,value);}
 API int ge_queue_raw(unsigned slot,unsigned p,int value)
@@ -343,7 +346,11 @@ API unsigned ge_set_count(void){setlist_refresh();return set_count;}
 API unsigned ge_set_loaded(void){return set_loaded;}
 API unsigned ge_set_error(void){return set_error;}
 API unsigned ge_set_hold(void){return globals.foot_hold;}
-API int ge_set_global(unsigned field,unsigned value){int ok;if(field==0)globals.home=value;else globals.foot_hold=value;ok=globals_save(now);host_write_now();return ok;}
+API unsigned ge_set_loop(void){return globals.set_loop;}
+API int ge_set_pick(void){return set_picking?(int)set_pick:-1;}
+API unsigned ge_set_wanted(void){return set_want_order!=255u;}
+API unsigned ge_set_pick_error(void){return set_pick_error;}
+API int ge_set_global(unsigned field,unsigned value){int ok;if(field==0)globals.home=value;else if(field==2)globals.set_loop=value;else if(field==3)globals.list_mode=value;else globals.foot_hold=value;ok=globals_save(now);host_write_now();return ok;}
 API const char *ge_song_name(void){static char out[17];uint32_t s=setlist_song(set_order);setlist_name(s?s+2u:0,out);return out;}
 API const char *ge_part_name(void){static char out[17];setlist_name(setlist_part(set_order,set_part),out);return out;}
 

@@ -22,6 +22,7 @@ int gp5_flash_program(uint32_t a,const uint32_t *s,unsigned n){(void)a;(void)s;(
 int gp5_flash_erase_begin(uint32_t a,uint32_t t){(void)a;(void)t;return -1;}
 int gp5_flash_program_begin(uint32_t a,const uint32_t *s,unsigned n,uint32_t t){(void)a;(void)s;(void)n;(void)t;return -1;}
 int gp5_flash_service(uint32_t t){(void)t;return 0;}
+void led_set_effect(uint32_t on){(void)on;}
 void gp5_uart0_rx_err_clear(void){}
 void gp5_uart0_rx_int_clear(void){}
 static unsigned host_backlight=100;void gp5_backlight_duty(unsigned percent){host_backlight=percent;}
