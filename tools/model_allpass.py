@@ -149,6 +149,50 @@ def allpass_2x(d, aa):
         ys[n] = down.dec(ye, yo)
     return ys
 
+# ---------------------------------------------------------------- published HIIR s2 (OSR 4)
+S2_A0 = [0.0481486, 0.4203417]   # a0 chain: even out / odd in
+S2_A1 = [0.1891165, 0.7630743]   # a1 chain: odd out / even in
+
+class HiirS2:
+    """hiir_s2_int / hiir_s2_dec, codec_hiir.h OSR 4: the reduced-order (2-stage per
+    chain) halfband lattice. 4 independent state slots (a0[2] + a1[2]), each stage its own."""
+    def __init__(self):
+        self.z = [0.0, 0.0, 0.0, 0.0]
+    def int_(self, x):
+        v0 = x
+        for i, c in enumerate(S2_A0):
+            y = self.z[i] + c * v0; self.z[i] = v0 - c * y; v0 = y
+        v1 = x
+        for i, c in enumerate(S2_A1):
+            y = self.z[2 + i] + c * v1; self.z[2 + i] = v1 - c * y; v1 = y
+        return v0, v1                      # (y_even, y_odd)
+    def dec(self, xe, xo):
+        v0 = xo
+        for i, c in enumerate(S2_A0):
+            y = self.z[i] + c * v0; self.z[i] = v0 - c * y; v0 = y
+        v1 = xe
+        for i, c in enumerate(S2_A1):
+            y = self.z[2 + i] + c * v1; self.z[2 + i] = v1 - c * y; v1 = y
+        return 0.5 * (v0 + v1)
+
+def allpass_4x(d):
+    """4x allpass (HORSE OS 4/5, 2026-12-28): the published s2 lattice cascade --
+    48->96->192 up (two s2 stages), plain clippers on all four 192 kHz substreams
+    (order c2, e, f, h), 192->96->48 down. Verified vs the C (horse_allpass4x) to
+    3.3e-7 over 2000 samples (build/bitexact054.c)."""
+    up1, up2a, up2b = HiirS2(), HiirS2(), HiirS2()
+    dn1, dn2, dn3 = HiirS2(), HiirS2(), HiirS2()
+    ys = np.empty(len(d))
+    for n in range(len(d)):
+        a, b = up1.int_(d[n])
+        c2, e = up2a.int_(a)
+        f, h = up2b.int_(b)
+        c2 = clip_plain(c2); e = clip_plain(e); f = clip_plain(f); h = clip_plain(h)
+        g = dn1.dec(c2, e)
+        h2 = dn2.dec(f, h)
+        ys[n] = dn3.dec(g, h2)
+    return ys
+
 # ---------------------------------------------------------------- HOSFIR tables (horse_os_fir.h)
 A95 = [-0.000006193, 0.000022939, -0.000055892, 0.000113671, -0.000207470, 0.000351367,
        -0.000562613, 0.000861899, -0.001273667, 0.001826524, -0.002553895, 0.003495146,
@@ -440,6 +484,7 @@ def main():
         'STOCK':          stock_path(d),
         'allpass_2x':     allpass_2x(d, aa=False),
         'allpass_2x_AA':  allpass_2x(d, aa=True),
+        'allpass_4x':     allpass_4x(d),
         'allpass_1.5x':   allpass_15x(d, aa=False),
         'allpass_1.5x_AA':allpass_15x(d, aa=True),
         'fir_2X96_AA':    fir_2x96_aa(d),
@@ -449,6 +494,7 @@ def main():
         'STOCK':          stock_path,
         'allpass_2x':     lambda x: allpass_2x(x, aa=False),
         'allpass_2x_AA':  lambda x: allpass_2x(x, aa=True),
+        'allpass_4x':     allpass_4x,
         'allpass_1.5x':   lambda x: allpass_15x(x, aa=False),
         'allpass_1.5x_AA':lambda x: allpass_15x(x, aa=True),
         'fir_2X96_AA':    fir_2x96_aa,

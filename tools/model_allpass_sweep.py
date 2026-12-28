@@ -33,6 +33,7 @@ modes = {
     'STOCK':           m.stock_path(d),
     'allpass_2x':      m.allpass_2x(d, aa=False),
     'allpass_2x_AA':   m.allpass_2x(d, aa=True),
+    'allpass_4x':      m.allpass_4x(d),
     'allpass_1.5x':    m.allpass_15x(d, aa=False),
     'allpass_1.5x_AA': m.allpass_15x(d, aa=True),
     'fir_2X96_AA':     m.fir_2x96_aa(d),
