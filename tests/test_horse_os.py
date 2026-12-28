@@ -1,19 +1,22 @@
 """HORSE (11): the Golden Horse OD's OS switch (effects/drives klon, effects/common/centaur_os.h).
 STOCK (0) is its original 48k path with ADAA1 -- bit for bit the dirt path of every release before
 this option existed, and the default, so every older preset keeps its sound. x2f (1) and pw4 (2) are
-KLONOS's FIR modes, folded into HORSE 2026-12-28 (the 2x polyphase 8-tap FIR pair, pre-add-folded
-over a ring buffer, centaur_fir8_pair; x2f plain clippers, pw4 fast ADAA4 -- the four-sample window);
-3..6 are AA2/AA4 (N-times interpolation with ADAA1 -- the last interpolation substep of every
-N-times mode lands on t = 1 exactly, so the loops clip d directly, bit for bit), A22 (2x + ADAA2 true)
-and A3f (fast ADAA3);
-7..10 are the OSFIR polyphase-FIR oversampling modes (effects/common/horse_os_fir.h): 2X_16 / 2X_96
-(96 kHz, halfband 15/95t over ring buffers), 15X_32 / 15X_64 (72 kHz, odd-N 33/63t -- 2fc/fs = 1/3
+KLONOS's FIR modes, folded into HORSE 2026-12-28 (the 2x polyphase 9-tap FIR pair, pre-add-folded
+over a workspace ring, centaur_fir9_pair; x2f plain clippers, pw4 fast ADAA4 -- the four-sample
+window); 3 = AA2 (N-times interpolation with ADAA1 -- the last interpolation substep lands on
+t = 1 exactly, so the loop clips d directly, bit for bit), 4/5 = allpass_4x (the published Tonex
+HIIR s2 lattice cascade 48->192->48 with plain clippers -- both switch positions, 2026-12-28:
+AA4 and A22 replaced; the same dirt path at both), 6 = A3f (fast ADAA3);
+7..10 are the oversampled modes (horse_os_fir.h / centaur_os.h): 7 = 2X_16 (halfband 15t FIR,
+ADAA1), 8 = allpass_2x_AA (the published s1 allpass 48->96->48 with ADAA1 clippers, 2026-12-28:
+replaces the 2X_96 FIR mode), 9 = 15X_32, 10 = 15X_64 (72 kHz, odd-N 33/63t -- 2fc/fs = 1/3
 makes every 3rd tap an exact zero: chain A's center phase is a scaled delay, chain B skips its zero
-taps, bit-exact vs the unfolded design), ADAA1 clippers --
-proper FIR image rejection. Their state lives in the slot's modulation workspace. The halfband modes
-(HB/HB4X/HB+AA), AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool.
-Through the real registry and its block entry (tests/new_effects_host.c). Host evidence only; the
-DSP cost measured on the pedal 2026-12-28 (engine/load_costs.h frost_load_horse_os)."""
+taps, bit-exact vs the unfolded design), ADAA1 clippers -- proper FIR image rejection. The allpass
+modes have no history rings; their state lives in the slot's modulation workspace (the allpass
+states) or z[12..23] (allpass_2x_AA). The halfband modes (HB/HB4X/HB+AA), AA3 and A2t were removed
+2026-12-28 to fit the module in the effect memory pool. Through the real registry and its block
+entry (tests/new_effects_host.c). Host evidence only; the DSP cost measured on the pedal
+(engine/load_costs.h frost_load_horse_os)."""
 import ctypes as ct,math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
 GAIN,TREBLE,OUTPUT,INSTR,OS=range(5)
@@ -57,11 +60,14 @@ class HorseOsTests(Probe,unittest.TestCase):
             y=self.render(x,{GAIN:70.,OS:float(m)})[FS//4:]
             self.assertGreater(rms(y),.01,m)
     def test_os_modes_are_distinct(self):
-        """The eleven dirt paths are not bit for bit: STOCK and every oversampled mode differ."""
+        """The dirt paths are not bit for bit: STOCK and every oversampled mode differ -- except
+        OS 4 and OS 5, which are the same allpass_4x path at both switch positions (2026-12-28:
+        AA4 and A22 both replaced by allpass_4x)."""
         x=sine(440,FS//2,.2)
         outs=[self.render(x,{GAIN:70.,OS:float(m)}) for m in range(NOS)]
         for a in range(NOS):
             for b in range(a+1,NOS):
+                if(a,b)==(4,5):continue
                 self.assertNotEqual(outs[a],outs[b],(a,b))
     def test_instr_bass_voicing_keeps_the_lows(self):
         """BASS mode passes the lows clean around the dirt path: a 41 Hz note stays audible."""

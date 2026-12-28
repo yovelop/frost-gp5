@@ -69,5 +69,12 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
  * win on hr_dot (-5.1 / -7.5 % for 1.5XF32 / 1.5XF64) and the deep 2x arm (-2.4 % for 2XF96); the
  * shallow arm (2XF16, hp = 4) keeps the indexed form -- the split setup (the wrap computation, the
  * two loop preambles, the pointer spills) outweighs its 4-iteration loop (+10 %). Not the
- * coefficient placement. */
+ * coefficient placement.
+ * 2026-12-28: the mode replacements -- OS 4/5 = allpass_4x (the published s2 lattice cascade
+ * 48->192->48, plain clippers; est ~60k cyc/block, no rings), OS 8 = allpass_2x_AA (the published
+ * s1 allpass 48->96->48, ADAA1 clippers; est ~47k, state z[12..23]), x2f/pw4 = the 9-tap
+ * pre-add-folded pair (the same op budget as the 8-tap, odd-N lone-center, better 36..46 kHz
+ * rejection). The allpass modes have no history rings -> no per-tap overhead (the measured FIR
+ * bottleneck). The table values for OS 4/5/8 are the old AA4/A22/2XF96 measurements --
+ * conservative until re-measured on the pedal (the allpass modes est ~2-3x cheaper). */
 static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={357,355,396,598,1051,444,417,826,1606,1111,1426};

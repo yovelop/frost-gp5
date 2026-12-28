@@ -379,11 +379,100 @@ static inline __attribute__((always_inline)) float horse_osfir15x(FrostHorseOsFi
 }
 
 /* Dispatch: mode = HORSE_OSFIR_2X_16 / _2X_96 / _15X_32 / _15X_64. The branch is
- * constant over a block (the OS switch is stepped), so the compiler hoists it. */
+ * constant over a block (the OS switch is stepped), so the compiler hoists it.
+ * 2026-12-28: OS 8 (2X_96) moved to horse_allpass2x_aa below (the published HIIR allpass);
+ * klon dispatches os 7 -> mode 0, os 9 -> mode 2, os 10 -> mode 3 here, os 8 -> allpass. */
 static inline __attribute__((always_inline)) float horse_osfir(FrostHorseOsFir *s,float d,
                                                                 unsigned mode,int aa,float *zs,float *zg)
 {
   if(mode<=1u)return horse_osfir2x(s,d,mode,aa,zs,zg);
   return horse_osfir15x(s,d,mode-2u,aa,zs,zg);
+}
+
+/* 2026-12-28: the published Tonex HIIR allpass halfband (codec_hiir.h, order 6). The a0 chain
+ * feeds the even output / odd input, the a1 chain the odd output / even input. Two mul + two add
+ * per first-order allpass stage, NO history buffer -- oversampling without the ring-mask
+ * per-tap bottleneck (the measured FIR bottleneck). Verified against the Tonex source. */
+#define HOSFIR_AP_A0_0 0.0441819f
+#define HOSFIR_AP_A0_1 0.3307442f
+#define HOSFIR_AP_A0_2 0.7020529f
+#define HOSFIR_AP_A1_0 0.1641889f
+#define HOSFIR_AP_A1_1 0.5150869f
+#define HOSFIR_AP_A1_2 0.8948896f
+/* One first-order allpass stage: y = z + c*x; z = x - c*y. z = the state. */
+static inline __attribute__((always_inline)) float hr_ap1(float *z,float c,float x)
+{float y=*z+c*x;*z=x-c*y;return y;}
+/* 2x allpass halfband (one s1 instance, z[0..5] = a0[0..2], a1[0..2]):
+ * int(x) -> (y_even, y_odd); dec(x_even, x_odd) -> y = 0.5*(a0(x_odd) + a1(x_even)). */
+static inline __attribute__((always_inline)) void hr_hiir_int(float *z,float x,float *ye,float *yo)
+{
+  float v0=x;
+  v0=hr_ap1(z+0,HOSFIR_AP_A0_0,v0);v0=hr_ap1(z+1,HOSFIR_AP_A0_1,v0);v0=hr_ap1(z+2,HOSFIR_AP_A0_2,v0);
+  float v1=x;
+  v1=hr_ap1(z+3,HOSFIR_AP_A1_0,v1);v1=hr_ap1(z+4,HOSFIR_AP_A1_1,v1);v1=hr_ap1(z+5,HOSFIR_AP_A1_2,v1);
+  *ye=v0;*yo=v1;
+}
+static inline __attribute__((always_inline)) float hr_hiir_dec(float *z,float xe,float xo)
+{
+  float v0=xo;
+  v0=hr_ap1(z+0,HOSFIR_AP_A0_0,v0);v0=hr_ap1(z+1,HOSFIR_AP_A0_1,v0);v0=hr_ap1(z+2,HOSFIR_AP_A0_2,v0);
+  float v1=xe;
+  v1=hr_ap1(z+3,HOSFIR_AP_A1_0,v1);v1=hr_ap1(z+4,HOSFIR_AP_A1_1,v1);v1=hr_ap1(z+5,HOSFIR_AP_A1_2,v1);
+  return 0.5f*(v0+v1);
+}
+
+/* 2x allpass dirt path (48 -> 96 -> 48), one 48k sample in, one out; ADAA1 clippers on both
+ * substreams (carried state zs/zg, the clip order even-then-odd as in the plain designs).
+ * z_up[0..5] = the up s1 allpass states, z_dn[0..5] = the down s1 states (the z[12..23] pack:
+ * z_up = s->z+12, z_dn = s->z+18). Replaces the 2X_96 FIR mode (OS 8). */
+static inline __attribute__((always_inline)) float horse_allpass2x_aa(float *z_up,float *z_dn,
+                                                                      float d,float *zs,float *zg)
+{
+  float ye,yo;
+  hr_hiir_int(z_up,d,&ye,&yo);
+  ye=centaur_clip_aa(zs,zg,ye);yo=centaur_clip_aa(zs,zg,yo);
+  return hr_hiir_dec(z_dn,ye,yo);
+}
+
+/* 4x allpass dirt path (48 -> 192 -> 48), one 48k sample in, one out; plain clippers
+ * (centaur_clip, memoryless) on all four 192 kHz substreams, in order c2,e,f,h. The published
+ * s2 lattice (hiir_s2_t, codec_hiir.h OSR 4: a0[2] = 0.0481486/0.4203417 even chain,
+ * a1[2] = 0.1891165/0.7630743 odd chain) -- two s2 stages up (48->96, then 96->192 x2),
+ * two s2 stages down (192->96 x2, then 96->48). s2 = the reduced-order (4 ap1) lattice the
+ * Tonex header publishes for OSR 4; ~54 mul + 51 add per input, no history rings.
+ * z_up[0..3] = stage 1, z_up[4..7]/[8..11] = stage 2 (streams a, b); z_dn likewise.
+ * State = the workspace (in_r[0..11] up + ue_r[0..11] down). Replaces AA4 (OS 4) and A22 (OS 5).
+ * No AA. */
+#define HOSFIR_S2_A0_0 0.0481486f
+#define HOSFIR_S2_A0_1 0.4203417f
+#define HOSFIR_S2_A1_0 0.1891165f
+#define HOSFIR_S2_A1_1 0.7630743f
+/* One s2 stage: the reduced-order halfband lattice (2 ap1 per chain, 4 floats of state). */
+static inline __attribute__((always_inline)) void hr_s2_int(float *z,float x,float *ye,float *yo)
+{
+  float v0=x;
+  v0=hr_ap1(z+0,HOSFIR_S2_A0_0,v0);v0=hr_ap1(z+1,HOSFIR_S2_A0_1,v0);
+  float v1=x;
+  v1=hr_ap1(z+2,HOSFIR_S2_A1_0,v1);v1=hr_ap1(z+3,HOSFIR_S2_A1_1,v1);
+  *ye=v0;*yo=v1;
+}
+static inline __attribute__((always_inline)) float hr_s2_dec(float *z,float xe,float xo)
+{
+  float v0=xo;
+  v0=hr_ap1(z+0,HOSFIR_S2_A0_0,v0);v0=hr_ap1(z+1,HOSFIR_S2_A0_1,v0);
+  float v1=xe;
+  v1=hr_ap1(z+2,HOSFIR_S2_A1_0,v1);v1=hr_ap1(z+3,HOSFIR_S2_A1_1,v1);
+  return 0.5f*(v0+v1);
+}
+static inline __attribute__((always_inline)) float horse_allpass4x(float *z_up,float *z_dn,float d)
+{
+  float a,b,c2,e,f,g,h,h2;
+  hr_s2_int(z_up,d,&a,&b);             /* 48 -> 96 */
+  hr_s2_int(z_up+4,a,&c2,&e);          /* 96 -> 192 (stream a) */
+  hr_s2_int(z_up+8,b,&f,&h);           /* 96 -> 192 (stream b) */
+  c2=centaur_clip(c2);e=centaur_clip(e);f=centaur_clip(f);h=centaur_clip(h);
+  g=hr_s2_dec(z_dn,c2,e);              /* 192 -> 96 */
+  h2=hr_s2_dec(z_dn+4,f,h);            /* 192 -> 96 */
+  return hr_s2_dec(z_dn+8,g,h2);       /* 96 -> 48 */
 }
 #endif

@@ -177,17 +177,20 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
         d=0.35f*frost_germanium_clip_aa(&s->z[8],d*(1.0f/0.35f))*2.2f;
     }else if(c->os==1u||c->os==2u){
         /* x2f / pw4 (KLONOS's FIR modes, folded into HORSE 2026-12-28): the 2x polyphase
-         * 8-tap FIR pair, pre-add-folded over a 4-float ring (centaur_fir8_pair: four muls
-         * and seven adds per sample instead of two 8-tap dots -- the same filter), plain
-         * (x2f) / fast-ADAA4 (pw4) clippers at 96 kHz, box-average decimation. The ring
-         * z[12..15] + its write index z[16]; pw4's ADAA4 previous inputs z[17..19]/z[20..22]. */
-        centaur_fir8_pair(&s->z[12],&s->z[16],d,&u,&v);
+         * 9-tap FIR pair, pre-add-folded over an 8-float ring in the workspace (centaur_fir9_pair:
+         * five muls and six adds per sample -- the 8-tap fold's budget, odd-N lone-center tap,
+         * better 36..46 kHz rejection), plain (x2f) / fast-ADAA4 (pw4) clippers at 96 kHz,
+         * box-average decimation. The ring = s->osfir->in_r[0..7] + in_w (2026-12-28: moved
+         * out of z[12..19] to free the pack for the allpass modes); pw4's ADAA4 previous
+         * inputs z[17..19]/z[20..22]. */
+        centaur_fir9_pair(s->osfir->in_r,&s->osfir->in_w,d,&u,&v);
         if(c->os==2u){u=centaur_clip_w4(&s->z[17],&s->z[20],u);v=centaur_clip_w4(&s->z[17],&s->z[20],v);}
         else{u=centaur_clip(u);v=centaur_clip(v);}
         d=0.5f*(u+v);
-    }else if(c->os==3u||c->os==4u){
-        /* AA2 / AA4: N-times linear interpolation with ADAA1. The last substep lands
-         * on t = 1 exactly (u = d bit for bit): clip d directly, one interpolation less. */
+    }else if(c->os==3u){
+        /* AA2 (OS 4 moved to allpass_4x, 2026-12-28): 2-times linear interpolation with ADAA1.
+         * The last substep lands on t = 1 exactly (u = d bit for bit): clip d directly, one
+         * interpolation less. */
         prev=s->z[12];s->z[12]=d;
         acc=0.0f;
         for(i=0;i+1u<c->n;++i){
@@ -199,14 +202,12 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
         u=centaur_clip_aa(&s->z[6],&s->z[8],d);
         acc+=u;
         d=acc*c->inv;
-    }else if(c->os==5u){
-        /* A22: 2x linear interpolation with ADAA2 true. The last substep is u = d exactly
-         * (t = 1): clip d directly, one interpolation less. */
-        prev=s->z[12];s->z[12]=d;
-        t=0.5f;
-        u=prev*(1.0f-t)+d*t;
-        u=centaur_clip_adaa2(&s->z[13],&s->z[14],u);
-        d=(u+centaur_clip_adaa2(&s->z[13],&s->z[14],d))*0.5f;
+    }else if(c->os==4u||c->os==5u){
+        /* allpass_4x (2026-12-28: replaces AA4 / A22): the published s2 lattice (hiir_s2,
+         * codec_hiir.h OSR 4) cascaded up (48->96->192), plain clippers on all four 192 kHz
+         * substreams (in order c2,e,f,h), cascaded down (192->96->48). No AA. State = the
+         * workspace (in_r[0..11] up + ue_r[0..11] down). */
+        d=horse_allpass4x(s->osfir->in_r,s->osfir->ue_r,d);
     }else if(c->os==6u){
         /* A3f: 3x linear interpolation with fast ADAA3. The last substep is u = d exactly
          * (t = 1): clip d directly, one interpolation less. */
@@ -223,14 +224,17 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
         acc+=u;
         d=acc*(1.0f/3.0f);
     }else if(c->os>=7u){
-        /* OSFIR (7..10): polyphase-FIR oversampling (horse_os_fir.h). 7 = 2X_16 (halfband 15t),
-         * 8 = 2X_96 (halfband 95t), 9 = 15X_32, 10 = 15X_64 -- proper FIR image rejection, ADAA1
-         * clippers (aa = 1: the centaur_clip_aa stage on both clippers, the research's ~8..24 dB
-         * alias drop); the 2x pair is a true halfband over ring buffers (pre-add fold + mask wrap,
-         * no memmove shifts). The state is the slot's modulation workspace (s->osfir, set + cleared
-         * by frost_instance_init_workspace); the ADAA1 clipper state z[6]/z[8] is the centaur_clip_aa
-         * previous-input holder. */
-        d=horse_osfir(s->osfir,d,c->os-7u,1,&s->z[6],&s->z[8]);
+        /* OS 7..10 (2026-12-28: OS 8 = allpass_2x_AA, the published s1 allpass 2x
+         * (48->96->48) with ADAA1 clippers -- state z[12..23] (z+12 up s1, z+18 down s1) +
+         * z[6]/z[8]; it replaces the 2X_96 FIR mode). OS 7/9/10 = polyphase-FIR oversampling
+         * (horse_os_fir.h): 7 = 2X_16 (halfband 15t), 9 = 15X_32, 10 = 15X_64 -- proper FIR
+         * image rejection, ADAA1 clippers (aa = 1: the centaur_clip_aa stage on both clippers,
+         * the research's ~8..24 dB alias drop); the 2x pair is a true halfband over ring buffers
+         * (pre-add fold + mask wrap, no memmove shifts). The FIR state is the slot's modulation
+         * workspace (s->osfir, set + cleared by frost_instance_init_workspace); the ADAA1 clipper
+         * state z[6]/z[8] is the centaur_clip_aa previous-input holder. */
+        if(c->os==8u)d=horse_allpass2x_aa(s->z+12,s->z+18,d,&s->z[6],&s->z[8]);
+        else d=horse_osfir(s->osfir,d,c->os==7u?0u:(c->os==9u?2u:3u),1,&s->z[6],&s->z[8]);
     }
     d=frost_lp(&s->z[1],d,frost_onepole(4500.0f));
     sum=x*c->clean+d*c->dirty;

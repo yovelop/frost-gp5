@@ -155,4 +155,36 @@ static inline __attribute__((always_inline)) void centaur_fir8_pair(float *d,flo
     *u=a+b;   /* the even substep: the real sample, filtered up */
     *v=a-b;   /* the odd substep: the zero-stuffed one */
 }
+
+/* 2026-12-28: the 9-tap replacement for the 8-tap pair (x2f / pw4). Hamming-windowed sinc,
+ * cutoff 23.04 kHz at 96 kHz: preserves 0..23 kHz, rejects the 24..48 kHz images at ~-30..-38 dB
+ * (better than the 8-tap at 36..46 kHz; the 8-tap's perfect null at fs/2 is a structural
+ * even-length symmetry the odd-N 9-tap lacks -- no null at exactly fs/2). fc = 0.24*fs avoids
+ * the windowed-sinc zeros at k = 0,2,6,8 (fc = pi/2 with an odd center at integer 4 would zero
+ * them). Symmetric h[k] = h[8-k], sum 2.0 (the interpolation gain; zero-stuffing halves the
+ * level, so the clipper still sees full drive):
+ *   h = [-0.003155761, -0.044609537, 0.021470688, 0.547910138, 0.956768943,
+ *        0.547910138, 0.021470688, -0.044609537, -0.003155761]
+ * centaur_fir9_pair is the pre-add-folded 2x polyphase pair, odd-N: the even arm folds to two
+ * symmetric pairs plus the lone center tap -- h0*(x0+x4) + h2*(x1+x3) + h4*x2; the odd arm to
+ * two pairs -- h1*(x0+x3) + h3*(x1+x2). Five muls and six adds per input sample (the 8-tap fold:
+ * four muls + seven adds -- the same op budget), verified against the unfolded dots bit-for-bit
+ * on 4000 random samples (tools/design_fir9.py). The delay is an 8-float ring (mask wrap):
+ * d[w] takes x, *idx the next write index (0..7); x0 = d[w], x1 = d[(w+7)&7], x2 = d[(w+6)&7],
+ * x3 = d[(w+5)&7], x4 = d[(w+4)&7]. The ring + index live in the slot's modulation workspace
+ * (s->osfir->in_r[0..7] + in_w), freeing the z[12..19] pack for the allpass modes. */
+#define FROST_CENTAUR_P9_A (-0.003155761f)   /* h0: the (x0+x4) pair */
+#define FROST_CENTAUR_P9_B (0.021470688f)    /* h2: the (x1+x3) pair */
+#define FROST_CENTAUR_C9  (0.956768943f)     /* h4: the lone center tap */
+#define FROST_CENTAUR_P9_C (-0.044609537f)   /* h1: the odd (x0+x3) pair */
+#define FROST_CENTAUR_P9_D (0.547910138f)    /* h3: the odd (x1+x2) pair */
+static inline __attribute__((always_inline)) void centaur_fir9_pair(float *d,unsigned *idx,float x,float *u,float *v)
+{
+    const unsigned w=*idx&7u;
+    d[w]=x;
+    *idx=(w+1u)&7u;
+    const float x0=d[w],x1=d[(w+7u)&7u],x2=d[(w+6u)&7u],x3=d[(w+5u)&7u],x4=d[(w+4u)&7u];
+    *u=FROST_CENTAUR_P9_A*(x0+x4)+FROST_CENTAUR_P9_B*(x1+x3)+FROST_CENTAUR_C9*x2;
+    *v=FROST_CENTAUR_P9_C*(x0+x3)+FROST_CENTAUR_P9_D*(x1+x2);
+}
 #endif
