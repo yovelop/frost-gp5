@@ -61,38 +61,61 @@ OWNERS = PARTNERS | {_IDS[n] for n in re.findall(r"type==(FROST_\w+)", re.search
 
 
 DUCKVERB = _IDS["FROST_DUCKVERB"]
+HAVOC = _IDS["FROST_HAVOC"]
+PITCHDLY, LOFI = _IDS["FROST_PITCHDLY"], _IDS["FROST_LOFI"]
 REVERBS = {_IDS[n] for n in re.findall(r"FROST_\w+", re.search(r"case (FROST_REVERB:[^;]*)return FROST_WORKSPACE_REVERB;", _METADATA).group(1))}
+LEAVES_END = {_IDS[n] for n in re.findall(r"type==(FROST_\w+)", re.search(r"frost_ring_leaves_end\(unsigned type\)\s*\{([^}]*)\}", _METADATA).group(1))}
 
 
 def ring_state(route):
-    """The delay ring's rule since 2026-12-20 (engine/metadata.h frost_ring_step / frost_ring_admits /
-    frost_ring_layout_of): (admitted, a tail delay beside an owner, a DUCKVERB on the reverb memory). One ANT DELAY
-    beside no tail-filling block, or a tail delay (DIGI, TAPE, BBD, PING) beside one owner. Option 2: with no reverb-class
-    block, one DUCKVERB beside another delay-class block plays from the reverb memory (no ring user), unless it is the
-    owner beside one tail delay."""
-    ants = delays = ducks = 0
-    tail = owner = whole = rev = False
+    """(admitted, the ring layout's bit 0 -- a tail delay beside an owner, bit 1 -- a DUCKVERB on the reverb
+    workspace), mirroring engine/metadata.h frost_ring_step / frost_ring_fits / frost_ring_front /
+    frost_ring_layout_of bit for bit (2026-12-24: HAVOC at the ring's end beside one block that leaves the last
+    4,096 words free, or HAVOC on the reverb workspace; the PITCHDLY and LOFI pair)."""
+    st = 0
     for kind in route:
         if kind == ANTDLY:
-            ants += 1
+            st |= 2 if st & 3 else 1
         elif kind in REVERBS:
-            rev = True
+            st |= 512
         elif kind == DUCKVERB:
-            ducks += 1
+            k = (st >> 7) & 3
+            if k < 3: st = (st & ~384) | ((k + 1) << 7)
+        elif kind == HAVOC:
+            h = (st >> 10) & 3
+            if h < 3: st = (st & ~3072) | ((h + 1) << 10)
         elif kind in DELAYS:
-            delays += 1
-            tail |= kind in TAILS
-            owner |= kind in OWNERS
-            whole |= kind not in PARTNERS
-    moved = int(bool(ducks) and not rev and delays + ducks >= 2 and not (ducks == 1 and delays == 1 and tail))
-    users = delays + ducks - moved
-    if ants > 1:
-        ok = False
-    elif users <= 1:
-        ok = not (ants and whole)
-    else:
-        ok = users == 2 and not ants and tail and (owner or ducks > moved)
-    return ok, users == 2, bool(moved)
+            d = (st >> 2) & 3
+            if d < 3: st = (st & ~12) | ((d + 1) << 2)
+            if kind in TAILS: st |= 16
+            if kind in OWNERS: st |= 32
+            if kind not in PARTNERS: st |= 64
+            if kind not in LEAVES_END: st |= 4096
+            if kind == PITCHDLY: st |= 8192
+            if kind == LOFI: st |= 16384
+    a, k, h, d = st & 3, (st >> 7) & 3, (st >> 10) & 3, (st >> 2) & 3
+
+    def fits(a, k, h):
+        users = d + k + h
+        if a > 1 or h > 1: return 0
+        if a: return int(users <= 1 and not (d and (st & 64)))
+        if users <= 1: return 1
+        if users != 2: return 0
+        if st & 16: return int((st & 32) != 0) if d == 2 else 1
+        return int(h == 1 and not (st & 4096))
+
+    moved = int(bool(k and not (st & 512) and d + k + h >= 2 and not (k == 1 and d == 1 and (st & 16))))
+    free = not (st & 512)
+    if fits(a, k - moved, h): f = moved
+    elif free and a == 1 and fits(0, k, h): f = 2
+    elif free and h and fits(a, k, h - 1): f = 3
+    elif free and k and fits(a, k - 1, h): f = 1
+    elif free and (st & 24576) == 24576 and d == 2 and not a and not k and not h: f = 4
+    else: f = 7
+    kk = k - (1 if f == 1 else 0)
+    hh = h - (1 if f == 3 else 0)
+    pair = int(f != 7 and d + kk + hh == 2 and (st & 16) != 0)
+    return f != 7, pair, int(f == 1)
 
 
 def ring_ok(route):
@@ -221,7 +244,7 @@ class OverlayAdmissionTest(unittest.TestCase):
             self.assertIn(total, subsets)
             routes.append(subsets[total] + [255] * (9 - len(subsets[total])))
         flash_tables = [symbols[name] for name in ("frost_ovl_modules", "frost_load_cost",
-                                                   "frost_load_rv6_mode", "frost_load_fcm_quality")]
+                                                   "frost_load_rv6_mode")]   # NAM's shaped cost is a constant now (no fcm_quality table)
         table_reads = []
 
         def read_hook(_uc, _access, address, size, _value, _context):
@@ -295,21 +318,22 @@ class OverlayAdmissionTest(unittest.TestCase):
         by_mode = {}   # build -> type -> its cost per MODE / QUALITY, from that ELF's own tables (re-measured 2026-12-17)
         for emulator in costs:
             by_mode[emulator] = {}
-            for kind, name in {19: "rv6_mode", 33: "fcm_quality", 68: "shimmer_quality", 8: "reverb_quality", 71: "reverse_quality",
+            for kind, name in {19: "rv6_mode", 68: "shimmer_quality", 8: "reverb_quality", 71: "reverse_quality",
                                42: "tape_quality", 73: "verbity2_quality", 72: "lofi_quality", 75: "clearcoat_quality",
                                80: "dualecho_quality", 113: "dualecho_quality"}.items():   # GRAIN: DUALECHO's (2026-12-20)
                 s = emulator.symbols.get("frost_load_" + name)
                 if s:
                     by_mode[emulator][kind] = struct.unpack("<%dI" % (s["size"] // 4), bytes(emulator.uc.mem_read(s["address"], s["size"])))
-            for kind, name in {112: "whammy_interval", 115: "harmny_voice"}.items():   # 2026-12-22: 16-bit, in hundreds
+            for kind, name in {112: "whammy_interval", 115: "harmny_voice", 11: "horse_os"}.items():   # 2026-12-22/28: 16-bit, in hundreds
                 s = emulator.symbols.get("frost_load_" + name)
                 if s:
                     by_mode[emulator][kind] = [100 * v for v in struct.unpack("<%dH" % (s["size"] // 2), bytes(emulator.uc.mem_read(s["address"], s["size"])))]
+            by_mode[emulator][33] = [costs[emulator][33], 22300]   # NAM: flat = the table; shaped = the constant (load_budget.h FROST_LOAD_NAM_SHAPED, 22,300)
         base = {}   # each build's empty chain (FROST_LOAD_BASE_CYCLES: 19,000 cycles until 2026-12-21, then 47,900)
         for emulator in costs:
             emulator.uc.mem_write(scratch, struct.pack("<9I", *[255] * 9))
             base[emulator] = emulator.call("frost_load_estimate_modes", scratch, 0)["r0"] // unit[emulator]
-        self.assertEqual(base[target], (int(re.search(r"#define FROST_LOAD_BASE_CYCLES (\d+)u", (Path(__file__).resolve().parents[1] / "engine/load_budget.h").read_text(encoding="utf-8")).group(1)) + 99) // 100)
+        self.assertEqual(base[target], (int(re.search(r"#define FROST_LOAD_BASE_CYCLES (\d+)u", (Path(__file__).resolve().parents[1] / "engine/load_costs.h").read_text(encoding="utf-8")).group(1)) + 99) // 100)
         for route, modes in cases:
             for emulator in [target] + ([baseline] if baseline else []):
                 known = len(sizes) if emulator is target else baseline_types   # types the build knows

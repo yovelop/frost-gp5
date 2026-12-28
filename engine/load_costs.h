@@ -10,7 +10,19 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
       * leaves room for that. */
      2900, 6300, 4900, 9100, 11700, 21900, 17200, 20200,
-     37700, 26100, 31100, 59500, /* 11 HORSE: dearest OS mode (AA4) estimated, NOT measured; STOCK 34600 measured 2026-12-23. OS estimates (cycles/block): STOCK 34600, x2f 37300 (2x polyphase FIR, pre-add-folded centaur_fir8_pair: 4 muls + 7 adds per sample + plain clippers at 96 kHz + box average; KLONOS's mode, folded into HORSE 2026-12-28), pw4 41100 (the same FIR pair + fast ADAA4 clippers), AA2 47500, AA4 59500, A22 55500, A3f 57500 (the AA/A22/A3f modes: the last interpolation substep lands on t = 1 exactly, u = d bit for bit, so the loops clip d directly -- one interpolation less per sample, ~3 muls + 4 adds saved ~ -500 each). OSFIR (OS 7..10, the horse_os_fir.h cost model: base 28000 + FIR MACs x2 + adds x1 + muls x2 + clips x75/138), ADAA1 clippers: 2X_16+AA 47600, 2X_96+AA 55300, 15X_32+AA 44200, 15X_64+AA 46900 (the 1.5x pair is the odd-N redesign -- N=33/63, 2fc/fs = 1/3 makes every 3rd tap an exact zero: chain A's center phase is a pure scaled delay -- one mul -- and chain B skips its zero taps via hr_dot_z3 with its center tap as one scaled term; bit-exact vs the unfolded design). The 2x pair is a true halfband (odd N, pre-add-folded symmetric arm over ring buffers). The halfband modes (HB/HB4X/HB+AA), AA3 and A2t were removed 2026-12-28 to fit the HORSE module in the effect memory pool; the dearest OS mode is AA4 (59500), so the catalog load drops by 8500 (the nine-slot chain fits: 193800 of 211000). Measure each alone on the pedal. */ 28200, 39900, 39000, 31800,
+     37700, 26100, 31100, 35700, /* 11 HORSE: every OS mode measured on the pedal 2026-12-28 (image f43c74a2): HORSE alone
+      * at GAIN 70, TREBLE/OUTPUT 50, INSTR 0, against the empty-chain baseline (14,223 cycles/block), 30 s phases over
+      * ~95 windows each, the cost the block mean over the same chain without it; repeatability across runs within 0.2 %.
+      * The OS parameter sets the cost (frost_load_mode_param), so admission costs it per mode (frost_load_horse_os
+      * below: measured + 2 %, rounded up), like SPACE MODE / WHAMMY INTERVAL / HARMNY VOICE; the table default is the
+      * default mode (STOCK, measured 34,992 + 2 % = 35,700) for mode-unknown reads. Measured (cycles/block):
+      * STOCK 34,992, x2f 34,756, pw4 38,740, AA2 58,546, AA4 102,981, A22 43,444, A3f 40,829, 2XF16 80,952,
+      * 2XF96 157,373, 1.5XF32 108,826, 1.5XF64 139,803 -- the old cost model understated AA2/AA4 (1.2-1.7x) and the
+      * OSFIR modes (1.7-3.0x), overstated x2f/pw4/A22/A3f (6-41 %). Modes: STOCK = the original 48k path;
+      * x2f/pw4 = KLONOS's folded FIR modes (centaur_fir8_pair, folded into HORSE 2026-12-28); AA2/AA4/A22/A3f = the AA
+      * interpolators; 2X_16/2X_96 = 2x halfband polyphase FIR (odd N, pre-add-folded symmetric arm); 15X_32/15X_64 =
+      * the 1.5x odd-N redesign (N=33/63, hr_dot_z3 zero-tap skip); ADAA1 clippers. The halfband modes (HB/HB4X/HB+AA),
+      * AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool. */ 28200, 39900, 39000, 31800,
      34100, 15600, 17000, 26300, 33700, 11900, 25800, 19300,
      17100, 18300, 24800, 6800, 72700, 9500, 18500, 25300,
      7400, 13500, 39700, 26300, 21300, 12700, 7200, 20500,
@@ -41,3 +53,9 @@ static const uint32_t frost_load_lofi_quality[2] FROST_XDATA={20800,22300};
 static const uint32_t frost_load_clearcoat_quality[2] FROST_XDATA={33800,50300};
 static const uint16_t frost_load_whammy_interval[7] FROST_GAP_DATA_OR(FROST_XDATA)={531,538,480,499,584,787,590};
 static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)={714,740,784,832,748,782};
+/* HORSE by OS (measured 2026-12-28, image f43c74a2, HORSE alone against the empty-chain baseline at GAIN 70,
+ * 30 s phases over ~95 windows each, the block mean over the chain without it; each measured + 2 %, rounded up):
+ * STOCK 35,700, x2f 35,500, pw4 39,600, AA2 59,800, AA4 105,100, A22 44,400, A3f 41,700, 2XF16 82,600,
+ * 2XF96 160,600, 1.5XF32 111,100, 1.5XF64 142,600. The dearest (2XF96) overloads a nine-slot chain
+ * (294,900 of 211,000); STOCK fits one (170,000). */
+static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={357,355,396,598,1051,444,417,826,1606,1111,1426};

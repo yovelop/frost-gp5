@@ -134,15 +134,17 @@ class PresetClientTests(unittest.TestCase):
         self.assertLessEqual(est([30,45,3,20]),budget)
         self.assertGreater(est([33,28,13,49]),budget)
         for row in json.loads((ROOT/'presets/factory.json').read_text())['presets']:
-            chain=[(b['type'],int(b['params'].get('MODE',1)) if b['type']==19 else 255) for b in row['chain']]
-            self.assertLessEqual(est(chain),budget,row['name'])                         # SPACE costed by its MODE
+            chain=[(b['type'],int(b['params'].get('MODE',1)) if b['type']==19 else int(b['params'].get('OS',0)) if b['type']==11 else 255) for b in row['chain']]
+            self.assertLessEqual(est(chain),budget,row['name'])                         # SPACE costed by its MODE, HORSE by its OS
         room,hall,plate,mod=[est([9,49,3,17,(19,m),1,2]) for m in range(4)]             # a lead chain: only MOD is too much (2026-12-24 costs)
         self.assertLessEqual(max(room,hall,plate),budget);self.assertGreater(mod,budget)
         # nine-slot work: native NAM and eight effects
         live=[1,57,9,2,33,6,17,(19,1),255];self.assertLessEqual(est(live),budget)
         def swap(i,b):return est(live[:i]+[b]+live[i+1:])
         for t in (10,14,15,56,62,64,13,63,65):self.assertLessEqual(swap(2,t),budget,t)
-        self.assertLessEqual(swap(2,11),budget)                                   # HORSE at its dearest OS mode (AA4, estimated 59500 -- every OSFIR mode now sits below it; the halfband modes were removed 2026-12-28 to fit the module in the effect memory pool) fits the nine-slot chain on the 2026-12-24 re-measured table (193800 of 211000); STOCK fits too (the factory bank check above)
+        self.assertLessEqual(swap(2,11),budget)                                   # HORSE mode-unknown costs its default (STOCK, 35,700): the nine-slot chain fits (170,000 of 211,000) on the 2026-12-28 measured table
+        self.assertLessEqual(est(live[:2]+[(11,0)]+live[3:]),budget)               # HORSE at STOCK (35,700) fits too
+        self.assertGreater(est(live[:2]+[(11,8)]+live[3:]),budget)                 # HORSE at 2XF96 (measured 157,373 + 2 % = 160,600) overloads the nine-slot chain (294,900); the OS edit is refused where the dearer mode would not fit
         for t in (42,18):self.assertLessEqual(swap(6,t),budget,t)
         self.assertEqual(swap(6,42)-est(live),23500-15600)                              # TAPE in DIGI's place
         self.assertLessEqual(swap(3,31),budget);self.assertLessEqual(swap(7,(19,2)),budget);self.assertLessEqual(swap(8,37),budget)
@@ -163,11 +165,12 @@ class PresetClientTests(unittest.TestCase):
             self.assertEqual(c.ge_queue(4,3,0),1);self.settle();self.assertEqual(c.ge_value(4,3),0)   # ROOM: cheaper, accepted
         finally:c.ge_load_budget(c.ge_load_default())
     def test_pitch_interval_and_voice_edits_are_refused_when_the_chain_would_not_fit(self):
-        """2026-12-22: WHAMMY is costed by INTERVAL and HARMNY by VOICE. Values past the first two count too: 2OCT UP
+        """2026-12-22: WHAMMY is costed by INTERVAL and HARMNY by VOICE; 2026-12-28: HORSE by OS (measured on the
+        pedal, its dearest mode 2XF96). Values past the first two count too: 2OCT UP
         (5) and OCT UP (3) are refused on a full chain, and a cheaper value is always accepted."""
         c=self.lib;c.ge_message.restype=ct.c_char_p
         try:
-            for kind,p,start,dear,cheap in ((112,0,4,5,3),(115,2,0,3,4)):
+            for kind,p,start,dear,cheap in ((112,0,4,5,3),(115,2,0,3,4),(11,4,0,8,1)):
                 c.ge_load_budget(10**9)
                 for slot,t in enumerate((57,kind,3,17,255)):
                     if c.ge_type(slot)!=t:self.assertEqual(c.ge_type_change(slot,t),1);self.settle()

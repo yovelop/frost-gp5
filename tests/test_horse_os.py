@@ -13,7 +13,7 @@ taps, bit-exact vs the unfolded design), ADAA1 clippers --
 proper FIR image rejection. Their state lives in the slot's modulation workspace. The halfband modes
 (HB/HB4X/HB+AA), AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool.
 Through the real registry and its block entry (tests/new_effects_host.c). Host evidence only; the
-DSP cost in load_costs.h is an estimate until the pedal measures it."""
+DSP cost measured on the pedal 2026-12-28 (engine/load_costs.h frost_load_horse_os)."""
 import ctypes as ct,math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
 GAIN,TREBLE,OUTPUT,INSTR,OS=range(5)

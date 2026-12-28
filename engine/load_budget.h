@@ -56,16 +56,16 @@
 #define FROST_LOAD_LOOKUP FROST_LARGE_ONLY
 #endif
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
- * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3), DUALECHO QUALITY (7), GRAIN QUALITY (7), WHAMMY INTERVAL (0), HARMNY VOICE (2). */
+ * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3), DUALECHO QUALITY (7), GRAIN QUALITY (7), WHAMMY INTERVAL (0), HARMNY VOICE (2), HORSE OS (4). */
 FROST_LOAD_LOOKUP static inline unsigned frost_load_mode_param(unsigned type)
-{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE || type==FROST_DUALECHO || type==FROST_GRAIN?7u:type==FROST_WHAMMY?0u:type==FROST_HARMNY?2u:FROST_LOAD_MODE_UNKNOWN; }
+{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE || type==FROST_DUALECHO || type==FROST_GRAIN?7u:type==FROST_WHAMMY?0u:type==FROST_HARMNY?2u:type==FROST_KLON?4u:FROST_LOAD_MODE_UNKNOWN; }
 /* NAM's mode: 1 while BASS, MIDDLE, TREBLE, LOW CUT or HIGH CUT does something (effects/nam). p: its parameters. */
 #define FROST_LOAD_NAM_FIRST 3u
 FROST_LOAD_LOOKUP static inline unsigned frost_load_nam_mode(const float *p)
 {return p[3]!=0.0f || p[4]!=0.0f || p[5]!=0.0f || p[7]>=20.0f || p[8]<19999.0f;}
 /* How many values that parameter has. */
 static inline unsigned frost_load_modes(unsigned type)
-{ return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:2u; }
+{ return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:type==FROST_KLON?11u:2u; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
@@ -88,6 +88,7 @@ FROST_LOAD_LOOKUP static inline uint32_t frost_load_mode_cost(unsigned type,unsi
 {
     if(type==FROST_WHAMMY && mode<7u)return frost_load_whammy_interval[mode];
     if(type==FROST_HARMNY && mode<6u)return frost_load_harmny_voice[mode];
+    if(type==FROST_KLON && mode<11u)return frost_load_horse_os[mode];
     if(type==FROST_NAM && mode==1u)return FROST_LOAD_HUNDREDS(FROST_LOAD_NAM_SHAPED);
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
     return type==FROST_RV6 && mode<4u?frost_load_rv6_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_ram[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_ram[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_ram[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_ram[mode]:type==FROST_CLEARCOAT && mode<2u?frost_load_clearcoat_ram[mode]:(type==FROST_DUALECHO || type==FROST_GRAIN) && mode<2u?frost_load_dualecho_ram[mode]:frost_load_cost_ram[type];
