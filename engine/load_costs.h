@@ -64,6 +64,7 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
  * count, so the MAC-reducing optimizations (the pre-add fold, the zero-skip) went to waste. Moving
  * the 2x arm tables to .data (RAM) measured slightly worse (+2.8 % for 2XF96, +0.8 % for 2XF16):
  * the flash reads were already cheap (the flash cache), and the RAM tables contend with the
- * ring-buffer reads in the L1, growing with the tap count -- the lever is a cheaper per-tap access
- * (restructure the dot to drop the per-tap mask), not the coefficient placement. */
+ * ring-buffer reads in the L1, growing with the tap count -- the lever is the per-tap access,
+ * now taken: the dot walks its rings with mask-free split pointer walks (horse_os_fir.h),
+ * bit-exact, dropping the per-tap address arithmetic. Not the coefficient placement. */
 static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={357,355,396,598,1051,444,417,826,1606,1111,1426};

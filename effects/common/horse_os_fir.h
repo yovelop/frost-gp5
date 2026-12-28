@@ -66,9 +66,12 @@
  *   flash cache), and the RAM tables contend with the ring-buffer reads in the L1. The
  *   MAC-reducing optimizations (the pre-add fold, the hr_dot_z3 zero-skip) cut the MAC count
  *   the model prices, but never touch the per-tap overhead that dominates -- they went to
- *   waste. The lever is a cheaper per-tap access: restructure the dot to drop the per-tap
- *   ring-buffer mask indexing, not the coefficient placement and not fewer MACs. The measured
- *   per-mode costs are frost_load_horse_os in engine/load_costs.h.
+ *   waste. The lever is the cheaper per-tap access, now taken: hr_dot and the 2x arm
+ *   walk their rings with pointers (p descending from the newest slot, q ascending from
+ *   M-1 below it), split at one wrap point computed per sample -- mask-free, bit-exact
+ *   vs the indexed forms (same accumulation order; proved exhaustively on the host),
+ *   dropping the per-tap (wn-i)&63 address arithmetic (~6 ops/tap in the disassembly).
+ *   The measured per-mode costs are frost_load_horse_os in engine/load_costs.h.
  *
  * State: FrostHorseOsFir, 228 floats + 11 counters (956 B) covering all four variants.
  * The rings are power-of-2 (64/32) so the wrap is a mask; in_r/ue_r/uo_r serve the 2x
@@ -231,11 +234,20 @@ static inline __attribute__((always_inline)) void horse_osfir_reset(FrostHorseOs
 static inline __attribute__((always_inline)) void hr_push(float *r,unsigned n,unsigned *w,float x)
 {r[*w]=x;*w=(*w+1u)&(n-1u);}
 
+/* Sums h[k] * r[(wn-1-k)&(n-1)] newest-first, same accumulation order as the indexed
+ * form (bit-exact), as mask-free pointer walks: p starts at r[(wn-1)&(n-1)] and steps
+ * down per tap. It crosses the ring start at step w0+1 exactly when w0 < len-1 (the
+ * split s below); there the walk resumes at r[n-1]. No per-tap (wn-1-k)&(n-1u) indexing
+ * -- the 2026-12-28 measurement showed the per-tap address arithmetic is the bottleneck,
+ * not the MAC count (horse_os_fir.h cost model). */
 static inline __attribute__((always_inline)) float hr_dot(const float *h,const float *r,unsigned n,unsigned wn,unsigned len)
 {
-  float s=0.0f;unsigned k;
-  for(k=0;k<len;++k)s+=h[k]*r[(wn-1u-k)&(n-1u)];
-  return s;
+  unsigned w0=(wn-1u)&(n-1u),s=w0+1u<len?w0+1u:len,k;
+  const float *p=r+w0;float acc=0.0f;
+  for(k=0;k<s;++k){acc+=h[k]**p;--p;}
+  if(w0<len-1u)p=r+n-1u;
+  for(k=s;k<len;++k){acc+=h[k]**p;--p;}
+  return acc;
 }
 
 /* Zero-skipping dot for the odd-N 1.5x chain B phases: every 3rd tap at j == z (mod 3)
@@ -261,18 +273,37 @@ static inline __attribute__((always_inline)) float hr_dot_z3(const float *h,cons
  * arm convolution, pre-add folded (hp MACs + hp adds). The clippers run in the same
  * order as the plain designs (even, then odd). The decimator folds the clipped even
  * grid the same way and adds h[center]*u_odd delayed (c+1)/2. Ring depths 64/32
- * cover the 48-tap arm and the 23/24-sample delays. */
+ * cover the 48-tap arm and the 23/24-sample delays.
+ *
+ * The folded arm reads the contiguous M-sample window ending at the newest slot: pair
+ * i is r[(wn-i)&63] + r[(wn-M+1+i)&63] -- offsets i and M-1-i below wn. Two pointers
+ * walk it together: p descends from r[wn], q ascends from r[(wn-M+1)&63], each step
+ * pairing a[i]*(*p+*q). At most one crosses the ring end inside the arm -- p at step
+ * wn+1 when wn < hp-1, q at step M-1-wn when hp <= wn <= M-1 (mutually exclusive,
+ * since M = 2*hp); when wn = hp-1 or wn >= M neither crosses. The arm therefore runs
+ * as two mask-free pointer walks split at sp, computed once per sample, with the wrap
+ * resume at wrap. Bit-exact vs the indexed form (same accumulation order); the
+ * 2026-12-28 measurement showed the per-tap address arithmetic is the bottleneck
+ * (horse_os_fir.h cost model), so the split removes it. */
 static inline __attribute__((always_inline)) float horse_osfir2x(FrostHorseOsFir *s,float d,
                                                                   unsigned v,int aa,float *zs,float *zg)
 {
   const float *a=v?HOSFIR_A95:HOSFIR_A15;
   const float c=v?HOSFIR_C95:HOSFIR_C15;
   unsigned hp=v?24u:4u,M=v?48u:8u,du=v?23u:3u,dd=v?24u:4u;
-  float u0,u1,y;unsigned i,wn,we,wo;
+  float u0,u1,y;unsigned i,wn,we,wo,sp,wrap;
+  const float *p,*q;
   hr_push(s->in_r,64u,&s->in_w,d);
   wn=(s->in_w-1u)&63u;
+  p=s->in_r+wn;q=s->in_r+((wn+65u-M)&63u);
+  if(wn<hp-1u){sp=wn+1u;wrap=1u;}
+  else if(hp<=wn&&wn<=M-1u){sp=M-1u-wn;wrap=2u;}
+  else{sp=hp;wrap=0u;}
   u0=0.0f;
-  for(i=0;i<hp;++i)u0+=a[i]*(s->in_r[(wn-i)&63u]+s->in_r[(wn-M+1u+i)&63u]);
+  for(i=0;i<sp;++i){u0+=a[i]*(*p+*q);--p;++q;}
+  if(wrap==1u){p=s->in_r+63u;q=s->in_r+((wn+65u-M+sp)&63u);}
+  else if(wrap==2u){q=s->in_r;}
+  for(i=sp;i<hp;++i){u0+=a[i]*(*p+*q);--p;++q;}
   u0*=2.0f;                                  /* interpolation gain: 2*h -> unity in-band */
   u1=2.0f*c*s->in_r[(wn-du)&63u];            /* odd output: pure scaled delay */
   if(aa){u0=centaur_clip_aa(zs,zg,u0);u1=centaur_clip_aa(zs,zg,u1);}
@@ -280,8 +311,15 @@ static inline __attribute__((always_inline)) float horse_osfir2x(FrostHorseOsFir
   hr_push(s->ue_r,64u,&s->ue_w,u0);
   hr_push(s->uo_r,32u,&s->uo_w,u1);
   we=(s->ue_w-1u)&63u;wo=(s->uo_w-1u)&31u;
+  p=s->ue_r+we;q=s->ue_r+((we+65u-M)&63u);
+  if(we<hp-1u){sp=we+1u;wrap=1u;}
+  else if(hp<=we&&we<=M-1u){sp=M-1u-we;wrap=2u;}
+  else{sp=hp;wrap=0u;}
   y=0.0f;
-  for(i=0;i<hp;++i)y+=a[i]*(s->ue_r[(we-i)&63u]+s->ue_r[(we-M+1u+i)&63u]);
+  for(i=0;i<sp;++i){y+=a[i]*(*p+*q);--p;++q;}
+  if(wrap==1u){p=s->ue_r+63u;q=s->ue_r+((we+65u-M+sp)&63u);}
+  else if(wrap==2u){q=s->ue_r;}
+  for(i=sp;i<hp;++i){y+=a[i]*(*p+*q);--p;++q;}
   y+=c*s->uo_r[(wo-dd)&31u];                 /* decimator center tap on the odd grid */
   return y;
 }
