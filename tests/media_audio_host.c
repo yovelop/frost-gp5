@@ -7,12 +7,17 @@ __asm__(".macro dmb x:vararg\n.endm");
 #define FROST_IR_LINK 1
 #define REG(a) (*(volatile uint32_t *)(uintptr_t)(a))
 #include "line_host.c"
-/* The shared RAM and the registers the link touches; 0 if the computer has something there. */
+/* The shared RAM and the registers the link touches; 0 if the computer has something there.
+ * MAP_FIXED_NOREPLACE keeps a collision visible; WSL1's 4.4 kernel predates it (4.17,
+ * EOPNOTSUPP), so fall back to MAP_FIXED there -- the regions are simulated link memory
+ * the host does not otherwise use. */
 API int media_map(void)
 {
     static const uintptr_t at[]={0x1001E000u,0x4000C000u,0x40020000u,0xE0001000u};static int done;unsigned i;
-    for(i=0;!done && i<4u;++i)
-        if(mmap((void *)at[i],0x2000,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0)!=(void *)at[i])return 0;
+    for(i=0;!done && i<4u;++i){
+        void *r=mmap((void *)at[i],0x2000,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
+        if(r!=(void *)at[i]){r=mmap((void *)at[i],0x2000,PROT_READ|PROT_WRITE,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);if(r!=(void *)at[i])return 0;}
+    }
     done=1;return 1;
 }
 API void media_render(float l,float r,unsigned frame,unsigned off,unsigned valid,unsigned volume)

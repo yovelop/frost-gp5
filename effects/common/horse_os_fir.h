@@ -39,7 +39,7 @@
  *   GAIN 60 -- 15X_32 -58.7 / 15X_64 -61.4 TOTAL vs the old even-N designs' -58.9 / -61.0;
  *   build/spectrograms/5_0/alias_table_horsefold_15x_odd.md).
  *
- * In HORSE (effects/drives klon) these are the OS modes 12..15 (2X_16, 2X_96, 15X_32,
+ * In HORSE (effects/drives klon) these are the OS modes 7..10 (2X_16, 2X_96, 15X_32,
  * 15X_64), ADAA1 on. The state (FrostHorseOsFir) lives in the slot's modulation
  * workspace, reached through FrostDrive.osfir (set by frost_instance_init_workspace);
  * HORSE is a modulation-class effect so each instance owns one workspace object.

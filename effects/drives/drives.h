@@ -9,13 +9,13 @@
 #include "../common/block.h"
 /* 2026-12-26: grown 12 -> 24 for HORSE's oversampling modes (z[12..23]); the other drive models
  * keep z[0..11] and leave z[12..23] zeroed. 2026-12-27: osfir -- HORSE's polyphase-FIR oversampling
- * state (OS 12..15, effects/common/horse_os_fir.h) -- is a pointer to the slot's modulation workspace,
+ * state (OS 7..10, effects/common/horse_os_fir.h) -- is a pointer to the slot's modulation workspace,
  * set by frost_instance_init_workspace and cleared there; it sits after c[] so frost_drive_reset's
  * memset (z[] + kc.tag, 100 bytes) leaves it in place. FrostDrive = 144 bytes, inside the 152-byte
  * union (SHIMMER's state is the largest): no union growth, frost_chain and the pinned addresses unmoved. */
 #define FROST_DRIVE_STATE 24u
 struct FrostHorseOsFir;   /* the FIR oversampling state (workspace-backed); defined in effects/common/horse_os_fir.h */
-/* z: signal state (cleared by reset). kc/c: knob-derived values (9-slot work). osfir: HORSE OS 12..15. */
+/* z: signal state (cleared by reset). kc/c: knob-derived values (9-slot work). osfir: HORSE OS 7..10. */
 typedef struct { float z[FROST_DRIVE_STATE]; FrostKnobCache kc; float c[6]; struct FrostHorseOsFir *osfir; } FrostDrive;
 void frost_drive_reset(FrostDrive *s);
 float frost_ts_sample(FrostDrive *s,float x,const float *p);

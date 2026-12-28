@@ -986,7 +986,7 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,voi
     else if(d && type==FROST_POG){s->state.octave.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_DROP){s->state.drop.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_NAM){s->state.nam.ring=(FrostModulation *)workspace;d->reset(&s->state);}
-    else if(d && type==FROST_KLON){s->state.drive.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.drive.osfir);d->reset(&s->state);}   /* HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace, via FrostDrive.osfir */
+    else if(d && type==FROST_KLON){s->state.drive.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.drive.osfir);d->reset(&s->state);}   /* HORSE: the OSFIR oversampling state (OS 7..10) in the modulation workspace, via FrostDrive.osfir */
     else if(d && frost_type_is_modulation(type) && type!=FROST_CHORUS && type!=FROST_FLANGER){s->state.mod.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d)d->reset(&s->state);
 }

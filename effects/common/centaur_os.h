@@ -11,19 +11,16 @@
  *              via centaur_fir8_pair: the symmetric filter's two polyphase arms share one
  *              pre-add-folded computation over a 4-float ring buffer (4 muls + 7 adds per
  *              input sample instead of two 8-tap dots); x2f clips plain, pw4 with fast ADAA4
- *   HB        zero-stuff up through a halfband IIR pair at 2x, plain clippers, halfband down
- *   HB4X      the same halfband pair cascaded at 4x (two 2x stages: 48->96->192 and back)
- *   HB+AA     the HB path with ADAA1 on both clippers
- *   AA2/AA3/AA4   N-times linear interpolation with ADAA1 ("fast ADAA2") on both clippers
- *   A2t       no interpolation: ADAA2 true (cubic-knee segment mean) on both clippers, 48k
- *   A22       2x interpolation with ADAA2 true on both clippers
- *   A3f       3x interpolation with fast ADAA3 (a simplified ADAA3: the soft clip of the
- *             three-sample moving average) on both clippers
+ *   AA2/AA4    N-times linear interpolation with ADAA1 ("fast ADAA2") on both clippers
+ *   A22        2x interpolation with ADAA2 true on both clippers
+ *   A3f        3x interpolation with fast ADAA3 (a simplified ADAA3: the soft clip of the
+ *              three-sample moving average) on both clippers
  * HORSE additionally has OS 0 = STOCK: its own 48k path with ADAA1, unchanged, and
- * OS 12..15 = the OSFIR modes (effects/common/horse_os_fir.h).
+ * OS 7..10 = the OSFIR modes (effects/common/horse_os_fir.h). The halfband modes
+ * (HB/HB4X/HB+AA), AA3 and A2t were removed 2026-12-28 to fit the module in the
+ * effect memory pool; centaur_hb went with them.
  *
  * State (float slots, per instance; the caller passes the right pointers):
- *   halfband up/down: 3 floats each (transposed DF-II)
  *   ADAA1: 1 float per clipper (previous input)          -> frost_soft_clip_aa / frost_germanium_clip_aa
  *   ADAA2 true: 1 float per clipper (previous input)     -> centaur_adaa2_clip
  *   fast ADAA3: 2 floats per clipper (two previous inputs) -> centaur_*_clip_aa3
@@ -33,32 +30,8 @@
  */
 #include "../common/frost_dsp.h"
 
-/* The halfband low-pass for the HB dirt paths (3rd-order elliptic, cutoff pi/2 at the running
- * rate): at 96 kHz it keeps 0..24 kHz flat (-0.1 dB at the transition), -18 dB at 36 kHz,
- * -60 dB at 45.6 kHz; poles 0.689 and 0.011 (stable). The coefficients are rate-independent
- * (cutoff pi/2 = fs/4): the same filter at 192 kHz cuts at 48 kHz. Transposed DF-II, three
- * state floats; a[0] = 1. Used both to upsample (zero-stuff, then filter: proper image
- * rejection) and to downsample (anti-alias before decimation). HB4X cascades two of these
- * stages (48->96 and 96->192, and back down), so each 2x stage's cutoff sits at the next
- * stage's decimation edge. */
-#define FROST_CENTAUR_HB_B0 0.23203f
-#define FROST_CENTAUR_HB_B1 0.68371f
-#define FROST_CENTAUR_HB_B2 0.68371f
-#define FROST_CENTAUR_HB_B3 0.23203f
-#define FROST_CENTAUR_HB_A1 0.36577f
-#define FROST_CENTAUR_HB_A2 0.47099f
-#define FROST_CENTAUR_HB_A3 (-0.00529f)
-static inline __attribute__((always_inline)) float centaur_hb(float *z,float x)
-{
-    float y=FROST_CENTAUR_HB_B0*x+z[0];
-    z[0]=FROST_CENTAUR_HB_B1*x-FROST_CENTAUR_HB_A1*y+z[1];
-    z[1]=FROST_CENTAUR_HB_B2*x-FROST_CENTAUR_HB_A2*y+z[2];
-    z[2]=FROST_CENTAUR_HB_B3*x-FROST_CENTAUR_HB_A3*y;
-    return y;
-}
-
 /* The Centaur's two clipper stages (soft silicon then germanium diodes), as in drives.c klon.
- * Plain (the x2f/HB/HB4X dirt paths) or with ADAA1 (HB+AA, AA2/AA3/AA4): the antiderivative
+ * Plain (the x2f dirt path) or with ADAA1 (AA2/AA4): the antiderivative
  * clips the segment mean between consecutive inputs, cutting fold-back at the cost of state and
  * a gentle top-octave roll-off. */
 static inline __attribute__((always_inline)) float centaur_clip(float u)

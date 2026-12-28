@@ -636,16 +636,16 @@ voices it for guitar or bass and **OS** picks the dirt path's anti-aliasing:
 every preset made before this option existed; **x2f** / **pw4** run it through
 a 2x polyphase 8-tap FIR pair with proper image rejection (r8brain-class):
 x2f clips plain, **pw4** adds fast ADAA4 (the soft clip of the four-sample
-moving average) -- the cleanest oversampled path; **HB** / **HB4X** run it
-through a halfband IIR pair at 2x / cascaded at 4x (proper image rejection,
-no interpolation smear); **HB+AA** adds ADAA1 to the HB clippers; **AA2** /
-**AA3** / **AA4** clip with ADAA1 at N-times interpolation; **A2t** clips at
-the sample rate with ADAA2 true (a cubic-knee segment mean); **A22** uses 2x
-interpolation with ADAA2 true; **A3f** uses 3x interpolation with fast ADAA3
+moving average) -- the cleanest oversampled path; **AA2** / **AA4** clip with
+ADAA1 at N-times interpolation; **A22** uses 2x interpolation with ADAA2 true
+(a cubic-knee segment mean); **A3f** uses 3x interpolation with fast ADAA3
 (a simplified ADAA3); **2XF16** / **2XF96** oversample at 96 kHz through a
 true halfband polyphase-FIR pair (15 / 95 taps over ring buffers) and
 **1.5XF32** / **1.5XF64** at 72 kHz (32 / 64 taps), all with ADAA1 clippers --
-proper FIR image rejection. It has its own small state, and the OSFIR modes
+proper FIR image rejection. The halfband modes (**HB** / **HB4X** / **HB+AA**),
+**AA3** and **A2t** were removed so the effect's code fits the effect memory
+pool; presets made when they existed land on the nearest mode (the HB family
+on STOCK, AA3 on AA2, A2t on A22). It has its own small state, and the OSFIR modes
 use the slot's modulation workspace for their filter state. Presets made when
 KLONOS was its own effect load as HORSE: its modes live in OS now (2X and 3X
 became x2f and pw4).

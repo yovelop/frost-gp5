@@ -9,11 +9,13 @@
 static int preset_finite(float value)
 {union {float f;uint32_t u;} v;v.f=value;return (v.u&0x7f800000u)!=0x7f800000u;}
 /* KLONOS (117) folded into HORSE (2026-12-28): its modes live in HORSE's OS switch now --
- * OS 1 = x2f, 2 = pw4 (the folded FIR modes), 3..11 shifted by one (HB..A3f). Old KLONOS
- * presets load as HORSE: the type, the OS/INSTR order restored (HORSE keeps INSTR at p[3],
- * OS at p[4]), and the OS values remapped (2X -> x2f, 3X -> pw4, the rest shifted). */
+ * OS 1 = x2f, 2 = pw4 (the folded FIR modes); the halfband modes (HB/HB4X/HB+AA), AA3 and A2t
+ * were removed from HORSE the same day to fit its module in the effect memory pool, so old
+ * KLONOS presets land on the nearest survivor: the HB family on STOCK, AA3 on AA2, A2t on A22.
+ * Old KLONOS presets load as HORSE: the type, the OS/INSTR order restored (HORSE keeps
+ * INSTR at p[3], OS at p[4]), and the OS values remapped. */
 #define FROST_KLONOS_RETIRED 117u
-static const unsigned char frost_klonos_os_map[13]={1,2,3,4,5,6,7,8,9,10,11,1,2};
+static const unsigned char frost_klonos_os_map[13]={1,2,0,0,0,3,3,4,5,5,6,1,1};
 static void preset_fold_klonos(FrostPreset *p)
 {
     unsigned i,v;float instr,os;

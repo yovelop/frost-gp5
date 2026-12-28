@@ -11,7 +11,10 @@ typedef struct FrostIR FrostIR;static unsigned frost_ir_remote=1;static uint32_t
 unsigned (*frost_nam_fn)(const float *,float *,unsigned);
 typedef struct {float mix[64];const float *from;uint32_t spare[40];} FrostNamPair;static FrostNamPair frost_nam_pair;   /* effects/nam/nam.h */
 #include "firmware/dsp/nam_link.h"
-int ds_init(void){uintptr_t a[3]={0x1001E000,0x4000C000,0x40020000};for(int i=0;i<3;++i)if(mmap((void *)a[i],0x2000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0)!=(void *)a[i])return 0;frost_irl_init();return 1;}
+/* The DSP's memory regions mapped where the chip puts them. MAP_FIXED_NOREPLACE keeps a
+ * collision visible; WSL1's 4.4 kernel predates it (4.17, EOPNOTSUPP), so fall back to
+ * MAP_FIXED there -- the regions are simulated DSP memory the host does not otherwise use. */
+int ds_init(void){uintptr_t a[3]={0x1001E000,0x4000C000,0x40020000};for(int i=0;i<3;++i){void *r=mmap((void *)a[i],0x2000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);if(r!=(void *)a[i]){r=mmap((void *)a[i],0x2000,3,MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED,-1,0);if(r!=(void *)a[i])return 0;}}frost_irl_init();return 1;}
 const void *ds_begin(void){FrostIrlState *s=FROST_IRL;unsigned tx=s->tx;REG(0x4000C004u)=0;frost_irl_block_begin();return s->tx!=tx?frost_nam_tx(tx):0;}
 void *ds_rx(void){return (void *)(uintptr_t)FROST_NAM_RX;}
 static unsigned ds_cab_on;unsigned ds_cab(void){return ds_cab_on;}

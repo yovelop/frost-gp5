@@ -134,7 +134,7 @@ API int lib_block_entry_matches(unsigned type,unsigned total,unsigned seed)
     memset(&blk_ma,0,sizeof blk_ma);memset(&blk_mb,0,sizeof blk_mb);
     if(frost_type_is_delay(type)){a.delay=&blk_da;b.delay=&blk_db;}
     if(blk_mod_type(type)){a.mod.ring=&blk_ma;b.mod.ring=&blk_mb;}
-    else if(type==FROST_KLON){a.drive.osfir=(struct FrostHorseOsFir *)&blk_ma;b.drive.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace, via FrostDrive.osfir */
+    else if(type==FROST_KLON){a.drive.osfir=(struct FrostHorseOsFir *)&blk_ma;b.drive.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* HORSE: the OSFIR oversampling state (OS 7..10) in the modulation workspace, via FrostDrive.osfir */
     d->reset(&a);d->reset(&b);
     for(j=0;j<d->parameter_count;++j)p[j]=d->parameters[j].initial;
     while(i<total){

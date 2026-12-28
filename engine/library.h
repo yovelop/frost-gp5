@@ -67,8 +67,8 @@ static const char *const frost_labels_instr[]={"GTR","BASS"};
 
 #define FROST_LIB_TS(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODEL",1,0,frost_labels_ts),FROST_INSTR(X)
 #define FROST_LIB_BD2(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
-#define FROST_LIB_KLON(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X),FROST_SWITCH(X,"OS",15,0,frost_labels_horse)
-static const char *const frost_labels_horse[]={"STOCK","x2f","pw4","HB","HB4X","HB+AA","AA2","AA3","AA4","A2t","A22","A3f","2XF16","2XF96","1.5XF32","1.5XF64"};   /* HORSE: STOCK = the original 48k path; x2f/pw4 = KLONOS's folded FIR modes (2026-12-28, centaur_fir8_pair); 3..11 = HB/HB4X/HB+AA/AA2/AA3/AA4/A2t/A22/A3f; 12..15 = OSFIR polyphase-FIR oversampling (horse_os_fir.h): 2X_16 / 2X_96 (96 kHz, 16/96t), 15X_32 / 15X_64 (72 kHz, 32/64t), ADAA1 clippers. The old 2X/3X slots carry x2f/pw4. */
+#define FROST_LIB_KLON(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X),FROST_SWITCH(X,"OS",10,0,frost_labels_horse)
+static const char *const frost_labels_horse[]={"STOCK","x2f","pw4","AA2","AA4","A22","A3f","2XF16","2XF96","1.5XF32","1.5XF64"};   /* HORSE: STOCK = the original 48k path; x2f/pw4 = KLONOS's folded FIR modes (2026-12-28, centaur_fir8_pair); 3..6 = AA2/AA4/A22/A3f; 7..10 = OSFIR polyphase-FIR oversampling (horse_os_fir.h): 2X_16 / 2X_96 (96 kHz, 16/96t), 15X_32 / 15X_64 (72 kHz, 32/64t), ADAA1 clippers. The old 2X/3X slots carry x2f/pw4. The halfband modes (HB/HB4X/HB+AA), AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool; their OS numbers shifted down. */
 #define FROST_LIB_BLUESBREAKER(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_bb),FROST_INSTR(X)
 #define FROST_LIB_OCD(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"PEAK",1,1,frost_labels_ocd),FROST_INSTR(X)
 #define FROST_LIB_DS1(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
