@@ -7,7 +7,9 @@ over a ring buffer, centaur_fir8_pair; x2f plain clippers, pw4 fast ADAA4 -- the
 A3f fast ADAA3 -- the old 2X/3X slots carried them before; the last interpolation substep of every
 N-times mode lands on t = 1 exactly, so the loops clip d directly, bit for bit);
 12..15 are the OSFIR polyphase-FIR oversampling modes (effects/common/horse_os_fir.h): 2X_16 / 2X_96
-(96 kHz, halfband 15/95t over ring buffers), 15X_32 / 15X_64 (72 kHz, 32/64t), ADAA1 clippers --
+(96 kHz, halfband 15/95t over ring buffers), 15X_32 / 15X_64 (72 kHz, odd-N 33/63t -- 2fc/fs = 1/3
+makes every 3rd tap an exact zero: chain A's center phase is a scaled delay, chain B skips its zero
+taps, bit-exact vs the unfolded design), ADAA1 clippers --
 proper FIR image rejection. Their state lives in the slot's modulation workspace. Through the real
 registry and its block entry (tests/new_effects_host.c). Host evidence only; the DSP cost in
 load_costs.h is an estimate until the pedal measures it."""
