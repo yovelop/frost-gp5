@@ -57,5 +57,11 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
  * 30 s phases over ~95 windows each, the block mean over the chain without it; each measured + 2 %, rounded up):
  * STOCK 35,700, x2f 35,500, pw4 39,600, AA2 59,800, AA4 105,100, A22 44,400, A3f 41,700, 2XF16 82,600,
  * 2XF96 160,600, 1.5XF32 111,100, 1.5XF64 142,600. The dearest (2XF96) overloads a nine-slot chain
- * (294,900 of 211,000); STOCK fits one (170,000). */
+ * (294,900 of 211,000); STOCK fits one (170,000). The old cost model (effects/common/horse_os_fir.h)
+ * understated the OSFIR modes ~10x per tap -- it priced each FIR MAC at an ideal 2 cyc, but the real
+ * per-tap cost is ~30 cyc (the marginal 2X_16->2X_96 step measured 76,421 cyc/block vs the model's
+ * 7,700): the bottleneck is the per-tap overhead (the flash-resident coefficient reads + the
+ * ring-mask indexing + the loop), not the MAC count, so the MAC-reducing optimizations (the pre-add
+ * fold, the zero-skip) went to waste. The 2x arm tables now sit in .data.horse_fir (RAM) so the hot
+ * loop reads them from RAM instead of flash. */
 static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={357,355,396,598,1051,444,417,826,1606,1111,1426};
