@@ -15,10 +15,14 @@
  * grid the same way plus the center tap on the odd grid. ADAA1 stays on both
  * clippers, in the same order (even output, then odd). Dirt-path alias metrics
  * match the plain designs within ~0.4 dB (the fold changes rounding by <=1.6e-7);
- * fold/alias/spectrogram re-measured in build/spectrograms/5_0/. The 1.5x pair is
- * untouched mathematically (its polyphase phases are not symmetric), but every
- * delay line below is now a power-of-2 ring buffer (mask instead of mod / memmove
- * shifts): bit-identical output, ~10-20k cycles/block of real shift traffic saved.
+ * fold/alias/spectrogram re-measured in build/spectrograms/5_0/. The 1.5x pair keeps
+ * its ring buffers too (mask instead of mod / memmove shifts, ~10-20k cycles/block of
+ * real shift traffic saved); and its palindromic chain A phase (A32 phase 2, 10t;
+ * A64 phase 0, 22t -- the filter's symmetry makes the stride-3 mirror map a phase to
+ * its own reverse) folds by pre-add like the halfband arm (hr_dot_pal): half the muls
+ * and half the loop iterations, the same response (rounding <= 8e-7 vs hr_dot, DC gain
+ * kept). The other phases are reverse-pairs (A32 P1 = reverse P0, A64 P2 = reverse P1,
+ * both chain B phases), whose dots share no work across phases -- left unfolded.
  *
  * The four variants (measured on the HORSE dirt path at gain 60, dirt signal after the
  * 4.5 kHz post-filter; alias = non-harmonic residue of 5/10/15/20 kHz tones, dB):
@@ -26,8 +30,8 @@
  *   variant      rate    FIR        stopband (design)          fold  lat     cost_est_cycles
  *   OSFIR_2X_16  96 kHz  HB 15t     36k -34, 44k -104 dB      -48.7  0.15ms  39500 plain / 47600 AA
  *   OSFIR_2X_96  96 kHz  HB 95t     30k -97, 40k -143 dB      -46.8  0.98ms  47200 plain / 55300 AA
- *   OSFIR_15X_32 72 kHz  32t        36k -62, 48k -95 dB       -45.6  0.22ms  39300 plain / 45400 AA
- *   OSFIR_15X_64 72 kHz  64t        30k -64, 36k -101 dB      -45.6  0.44ms  43400 plain / 49500 AA
+ *   OSFIR_15X_32 72 kHz  32t        36k -62, 48k -95 dB       -45.6  0.22ms  39140 plain / 45240 AA
+ *   OSFIR_15X_64 72 kHz  64t        30k -64, 36k -101 dB      -45.6  0.44ms  43050 plain / 49150 AA
  *   with ADAA1 on both clippers the alias drops another ~8..24 dB (2X_96 dirt: -39/-36
  *   dB at 5/10 kHz) at the cost above. STOCK reference 34600 cycles. Use: 2X_96+AA = cleanest, 15X_64+AA
  *   = best clean/cost ratio, 2X_16 = the cheap one, 15X_32 = the cheapest of the four.
@@ -42,8 +46,10 @@
  *   muls x 2.0 + clipper calls x (75 plain / 138 AA), clips = 128 (2x) / 96 (1.5x).
  *   2x halfband per sample: M MACs (M/2 up + M/2 down), M adds, 3 muls (up gain,
  *   odd up, decimator center) -- M = 8 (2X_16) / 48 (2X_96). The 1.5x MACs are
- *   unchanged (chain A 1.5 outputs x N/3 + chain B 1 output x N/2); its ring-buffer
- *   shifts are real savings on top (not counted).
+ *   unchanged except the palindromic phase, which folds to its half (chain A 1.5
+ *   outputs x N/3 minus 0.5 outputs x the palindromic phase's half; ~-160 (15X_32) /
+ *   ~-350 (15X_64) cycles/block, plus half the loop iterations on the M4); its
+ *   ring-buffer shifts are real savings on top (not counted).
  *
  * State: FrostHorseOsFir, 228 floats + 11 counters (956 B) covering all four variants.
  * The rings are power-of-2 (64/32) so the wrap is a mask; in_r/ue_r/uo_r serve the 2x
@@ -85,7 +91,9 @@ static const float HOSFIR_A95[24]={
 /* 1.5x (unchanged designs, fs 144 kHz): fixed generated tables (the generator script is not in
  * the repo; keep them byte-stable -- the parity tests compare renders bit for bit).
  * Chain A phases 11/11/10 (FIR32) and 22/21/21 (FIR64), chain B 16/16 and 32/32,
- * stored pre-decimated (stride 3 for chain A, stride 2 for chain B). */
+ * stored pre-decimated (stride 3 for chain A, stride 2 for chain B). The palindromic chain A
+ * phase is stored as its FOLDED half (HOSFIR_A32_P2F / HOSFIR_A64_P0F, 2026-12-28) and run
+ * through hr_dot_pal. */
 
 /* 1.5x FIR32 (72 kHz, fs 144 kHz design): chain A phases 11/11/10 taps, chain B 16/16. */
 /* chain A phase 0 (taps 3*h144[0::3]) */
@@ -100,10 +108,11 @@ static const float HOSFIR_A32_P1[11]={
   -0.109597023f,0.033686229f,-0.008590827f,0.001269727f,-0.000028169f,
 };
 
-/* chain A phase 2 (taps 3*h144[2::3]) */
-static const float HOSFIR_A32_P2[10]={
-  0.001055866f,-0.009875395f,0.044344246f,-0.147330158f,0.611788465f,0.611788465f,
-  -0.147330158f,0.044344246f,-0.009875395f,0.001055866f,
+/* chain A phase 2 -- FOLDED (2026-12-28): palindromic (h[k] = h[9-k]), so the dot folds by
+ * pre-add (hr_dot_pal): a[k]*(x[k]+x[9-k]) over k < 5, half the muls, the same response
+ * (rounding differs by <= 5e-7, like the 2x halfband fold). First half of the 10 taps. */
+static const float HOSFIR_A32_P2F[5]={
+  0.001055866f,-0.009875395f,0.044344246f,-0.147330158f,0.611788465f,
 };
 
 /* chain B phase 0 (taps 2*h144[0::2]) */
@@ -121,12 +130,12 @@ static const float HOSFIR_B32_P1[16]={
 };
 
 /* 1.5x FIR64 (72 kHz, fs 144 kHz design): chain A phases 22/21/21 taps, chain B 32/32. */
-/* chain A phase 0 (taps 3*h144[0::3]) */
-static const float HOSFIR_A64_P0[22]={
+/* chain A phase 0 -- FOLDED (2026-12-28): palindromic (h[k] = h[63-k]), hr_dot_pal folds it
+ * by pre-add: a[k]*(x[k]+x[63-k]) over k < 11, half the muls, the same response
+ * (rounding differs by <= 8e-7, like the 2x halfband fold). First half of the 22 taps. */
+static const float HOSFIR_A64_P0F[11]={
   0.000027721f,-0.000300011f,0.001203044f,-0.003429031f,0.008041663f,-0.016572938f,
-  0.031279550f,-0.056034170f,0.099781149f,-0.194528469f,0.630528247f,0.630528247f,
-  -0.194528469f,0.099781149f,-0.056034170f,0.031279550f,-0.016572938f,0.008041663f,
-  -0.003429031f,0.001203044f,-0.000300011f,0.000027721f,
+  0.031279550f,-0.056034170f,0.099781149f,-0.194528469f,0.630528247f,
 };
 
 /* chain A phase 1 (taps 3*h144[1::3]) */
@@ -167,11 +176,15 @@ static const float HOSFIR_B64_P1[32]={
 };
 
 /* phase pointers and tap counts (chain A lengths are ceil((N-p)/3): 32t -> 11/11/10,
- * 64t -> 22/21/21; chain B and the 2x up pair are N/2 per phase) */
-#define HOSFIR_A32_PH {HOSFIR_A32_P0,HOSFIR_A32_P1,HOSFIR_A32_P2}
+ * 64t -> 22/21/21; chain B and the 2x up pair are N/2 per phase). The palindromic chain A
+ * phase (A32 phase 2, A64 phase 0) carries its FOLDED half table; HOSFIR_A*_FL flags it,
+ * hr_dot_pal folds it by pre-add (2026-12-28). */
+#define HOSFIR_A32_PH {HOSFIR_A32_P0,HOSFIR_A32_P1,HOSFIR_A32_P2F}
 #define HOSFIR_A32_LN {11u,11u,10u}
-#define HOSFIR_A64_PH {HOSFIR_A64_P0,HOSFIR_A64_P1,HOSFIR_A64_P2}
+#define HOSFIR_A32_FL {0u,0u,1u}
+#define HOSFIR_A64_PH {HOSFIR_A64_P0F,HOSFIR_A64_P1,HOSFIR_A64_P2}
 #define HOSFIR_A64_LN {22u,21u,21u}
+#define HOSFIR_A64_FL {1u,0u,0u}
 #define HOSFIR_B32_PH {HOSFIR_B32_P0,HOSFIR_B32_P1}
 #define HOSFIR_B64_PH {HOSFIR_B64_P0,HOSFIR_B64_P1}
 
@@ -215,6 +228,17 @@ static inline __attribute__((always_inline)) float hr_dot(const float *h,const f
   return s;
 }
 
+/* Folded dot for a PALINDROMIC phase (p[k] = p[len-1-k], even len): the pair (k, len-1-k)
+ * shares one pre-add, s = sum a[k]*(x[k]+x[len-1-k]) over k < len/2 -- half the muls and
+ * half the loop iterations, the same response (rounding differs by <= 8e-7, like the 2x
+ * halfband fold; verified against hr_dot). a = the phase's first half. */
+static inline __attribute__((always_inline)) float hr_dot_pal(const float *a,const float *r,unsigned n,unsigned wn,unsigned len)
+{
+  float s=0.0f;unsigned k,h=len>>1;
+  for(k=0;k<h;++k)s+=a[k]*(r[(wn-1u-k)&(n-1u)]+r[(wn-len+k)&(n-1u)]);
+  return s;
+}
+
 /* 2x halfband dirt path (48 -> 96 -> 48 kHz), one 48k sample in, one out.
  * v: 0 = HB15, 1 = HB95. aa: 0 = plain clippers, 1 = ADAA1 (drives.c passes 1).
  * Odd 96k outputs = 2*h[center]*x delayed (c-1)/2; even outputs = 2x the symmetric
@@ -250,22 +274,26 @@ static inline __attribute__((always_inline)) float horse_osfir2x(FrostHorseOsFir
  * filter 3*h144) feeds the clippers, chain B (up2/down3, filter 2*h144) decimates back.
  * v: 0 = FIR32, 1 = FIR64. Even inputs produce two 72k samples, odd inputs one; chain B
  * emits on 72k steps with (i72 mod 3) != 2, so a 4-float FIFO evens the pattern out
- * (the drain guard repeats the last output if the FIFO ever runs empty). Math is the
- * pre-optimization one, bit-identical; only the delay lines are rings now. */
+ * (the drain guard repeats the last output if the FIFO ever runs empty). The palindromic
+ * chain A phase (A32 phase 2, A64 phase 0) runs folded (hr_dot_pal, 2026-12-28): half the
+ * muls and iterations, the same response (rounding <= 8e-7 vs hr_dot). */
 static inline __attribute__((always_inline)) float horse_osfir15x(FrostHorseOsFir *s,float d,
                                                                    unsigned v,int aa,float *zs,float *zg)
 {
   static const float *const A32[3]=HOSFIR_A32_PH;static const unsigned A32L[3]=HOSFIR_A32_LN;
+  static const unsigned char A32F[3]=HOSFIR_A32_FL;
   static const float *const A64[3]=HOSFIR_A64_PH;static const unsigned A64L[3]=HOSFIR_A64_LN;
+  static const unsigned char A64F[3]=HOSFIR_A64_FL;
   static const float *const B32[2]=HOSFIR_B32_PH;static const float *const B64[2]=HOSFIR_B64_PH;
   const float *const *pa=v?A64:A32;const unsigned *la=v?A64L:A32L;
+  const unsigned char *fa=v?A64F:A32F;
   const float *const *pb=v?B64:B32;
   unsigned n=v?64u:32u,half=n>>1,par,o,p,q;float y,out;
   par=s->i_ctr++&1u;
   hr_push(s->ua_r,32u,&s->ua_w,d);
   for(o=0u;o<(par?1u:2u);++o){
     p=s->m_ctr++%3u;p=p==1u?2u:(p==2u?1u:0u);      /* phase (2m) mod 3 */
-    y=hr_dot(pa[p],s->ua_r,32u,s->ua_w,la[p]);
+    y=fa[p]?hr_dot_pal(pa[p],s->ua_r,32u,s->ua_w,la[p]):hr_dot(pa[p],s->ua_r,32u,s->ua_w,la[p]);
     y=aa?centaur_clip_aa(zs,zg,y):centaur_clip(y);
     hr_push(s->ub_r,32u,&s->ub_w,y);
     if(s->i72_ctr++%3u!=2u){                       /* chain B emits */
