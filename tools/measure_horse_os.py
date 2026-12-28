@@ -165,7 +165,7 @@ def main():
     link = open_link()
     pedal = Pedal(link)
     result = dict(date=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                  kind='physical per-OS DSP profiling', image='flashed 0.5.2 (f43c74a2)',
+                  kind='physical per-OS DSP profiling', image='flashed 0.5.4 (2f5de27b)',
                   gain=GAIN, treble=TREBLE, output=OUTPUT, instr=INSTR, phases={})
     error = None
     try:

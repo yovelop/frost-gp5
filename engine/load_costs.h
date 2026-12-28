@@ -71,10 +71,18 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
  * two loop preambles, the pointer spills) outweighs its 4-iteration loop (+10 %). Not the
  * coefficient placement.
  * 2026-12-28: the mode replacements -- OS 4/5 = allpass_4x (the published s2 lattice cascade
- * 48->192->48, plain clippers; est ~60k cyc/block, no rings), OS 8 = allpass_2x_AA (the published
- * s1 allpass 48->96->48, ADAA1 clippers; est ~47k, state z[12..23]), x2f/pw4 = the 9-tap
- * pre-add-folded pair (the same op budget as the 8-tap, odd-N lone-center, better 36..46 kHz
- * rejection). The allpass modes have no history rings -> no per-tap overhead (the measured FIR
- * bottleneck). The table values for OS 4/5/8 are the old AA4/A22/2XF96 measurements --
- * conservative until re-measured on the pedal (the allpass modes est ~2-3x cheaper). */
-static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={357,355,396,598,1051,444,417,826,1606,1111,1426};
+ * 48->192->48, plain clippers), OS 8 = allpass_2x_AA (the published s1 allpass 48->96->48, ADAA1
+ * clippers, state z[12..23]), x2f/pw4 = the 9-tap pre-add-folded pair (the same op budget as the
+ * 8-tap, odd-N lone-center, better 36..46 kHz rejection). The allpass modes have no history
+ * rings -> no per-tap overhead (the measured FIR bottleneck).
+ * 2026-12-28 (0.5.4, image 2f5de27b, measured on the pedal -- baseline 14,175, ~95 windows
+ * each): allpass_4x (OS 4/5) 61,888 / 61,871 -- the two switch positions of the same path agree
+ * within 0.03 %; vs the old AA4 105,100 that is -41 %, vs the old A22 44,400 +39 % (the sound
+ * choice, not the cost: A22's cheap 2x linear path became the dearer 4x allpass). allpass_2x_AA
+ * (OS 8) 68,385 -- vs the 2XF96's 160,600 that is -57 % (the per-tap bottleneck gone; above the
+ * ~47k estimate -- the FPU unit price is conservative). The 9-tap x2f/pw4: 35,367 / 39,232 --
+ * within the 8-tap's margins (35,500 / 39,600), as designed (the same op budget). The unchanged
+ * modes measure 0-7 % below the f43c74a2 table (the measurement spread). The table is now
+ * measured on 0.5.4 throughout; the dearest (1.5XF64, 125,100) still overloads a nine-slot
+ * chain, STOCK fits one. */
+static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={356,361,401,607,632,632,415,802,698,1001,1251};
