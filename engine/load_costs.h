@@ -60,8 +60,10 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
  * (294,900 of 211,000); STOCK fits one (170,000). The old cost model (effects/common/horse_os_fir.h)
  * understated the OSFIR modes ~10x per tap -- it priced each FIR MAC at an ideal 2 cyc, but the real
  * per-tap cost is ~30 cyc (the marginal 2X_16->2X_96 step measured 76,421 cyc/block vs the model's
- * 7,700): the bottleneck is the per-tap overhead (the flash-resident coefficient reads + the
- * ring-mask indexing + the loop), not the MAC count, so the MAC-reducing optimizations (the pre-add
- * fold, the zero-skip) went to waste. The 2x arm tables now sit in .data.horse_fir (RAM) so the hot
- * loop reads them from RAM instead of flash. */
+ * 7,700): the bottleneck is the per-tap overhead (the ring-mask indexing + the loop), not the MAC
+ * count, so the MAC-reducing optimizations (the pre-add fold, the zero-skip) went to waste. Moving
+ * the 2x arm tables to .data (RAM) measured slightly worse (+2.8 % for 2XF96, +0.8 % for 2XF16):
+ * the flash reads were already cheap (the flash cache), and the RAM tables contend with the
+ * ring-buffer reads in the L1, growing with the tap count -- the lever is a cheaper per-tap access
+ * (restructure the dot to drop the per-tap mask), not the coefficient placement. */
 static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={357,355,396,598,1051,444,417,826,1606,1111,1426};

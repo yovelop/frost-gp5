@@ -60,15 +60,15 @@
  *   ~10x per tap. The marginal 2X_16 -> 2X_96 step (identical base and clippers, only the
  *   FIR taps differ) measured 76,421 cyc/block; the model predicts 7,700 -- ~30 cyc per
  *   extra tap, not the 2-3 the ideal-ALU pricing assumed. The bottleneck is the per-tap
- *   overhead, not the MAC count: the flash-resident coefficient reads (the HOSFIR_* tables
- *   sat in .rodata, so every tap fetched them from flash with wait states) and the
- *   ring-buffer mask indexing and loop overhead -- klon is fp-contract=off, so each tap is
- *   a VMUL + VADD (2 cyc), not one fused op. The MAC-reducing optimizations (the pre-add
- *   fold, the hr_dot_z3 zero-skip) cut the MAC count the model prices, but never touch the
- *   per-tap overhead that dominates -- they went to waste. The lever is the per-tap
- *   overhead: RAM-resident coefficients (the 2x tables now sit in .data.horse_fir, copied
- *   to RAM at boot, so the hot loop reads them from RAM) and a cheaper per-tap access, not
- *   fewer MACs. The measured per-mode costs are frost_load_horse_os in engine/load_costs.h.
+ *   overhead, not the MAC count. The coefficient placement is NOT the lever: moving the 2x
+ *   arm tables from .rodata (flash) to .data (RAM) measured slightly WORSE (2XF96 +2.8 %,
+ *   2XF16 +0.8 %, growing with the tap count) -- the flash reads were already cheap (the
+ *   flash cache), and the RAM tables contend with the ring-buffer reads in the L1. The
+ *   MAC-reducing optimizations (the pre-add fold, the hr_dot_z3 zero-skip) cut the MAC count
+ *   the model prices, but never touch the per-tap overhead that dominates -- they went to
+ *   waste. The lever is a cheaper per-tap access: restructure the dot to drop the per-tap
+ *   ring-buffer mask indexing, not the coefficient placement and not fewer MACs. The measured
+ *   per-mode costs are frost_load_horse_os in engine/load_costs.h.
  *
  * State: FrostHorseOsFir, 228 floats + 11 counters (956 B) covering all four variants.
  * The rings are power-of-2 (64/32) so the wrap is a mask; in_r/ue_r/uo_r serve the 2x
@@ -92,20 +92,14 @@
  * 2x interpolation gain, the decimator the raw design (unity in-band, verified
  * against scipy upfirdn: fold diff <= 2e-15, chain gain 1.000006 / 1.000002). */
 
-/* The 2x halfband arm tables are RAM-resident (.data.horse_fir, collected into .data by the
- * linker's *(.data*)): the hot loop reads them every tap, and .rodata would fetch them from
- * flash with wait states -- the measured per-tap bottleneck (~30 cyc/tap, cost model above).
- * 112 bytes of variables RAM; the 1.5x tables stay in .rodata (they do not fit the free RAM). */
-#define HOSFIR_RAM __attribute__((section(".data.horse_fir")))
-
 /* 2x HB15 (N=15, center 7): half-arm 4 taps (a[i] = h[2i], i < 4), M=8, odd-up delay 3, down odd delay 4. */
-HOSFIR_RAM static const float HOSFIR_A15[4]={
+static const float HOSFIR_A15[4]={
   -0.000041584f,0.005143775f,-0.046921409f,0.291805666f,
 };
 #define HOSFIR_C15 0.500027103f
 
 /* 2x HB95 (N=95, center 47): half-arm 24 taps, M=48, odd-up delay 23, down odd delay 24. */
-HOSFIR_RAM static const float HOSFIR_A95[24]={
+static const float HOSFIR_A95[24]={
   -0.000006193f,0.000022939f,-0.000055892f,0.000113671f,-0.000207470f,0.000351367f,
   -0.000562613f,0.000861899f,-0.001273667f,0.001826524f,-0.002553895f,0.003495146f,
   -0.004697544f,0.006219690f,-0.008137607f,0.010555672f,-0.013626938f,0.017592890f,
