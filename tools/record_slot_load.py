@@ -58,7 +58,7 @@ def main():
     if len(ins)!=1 or len(outs)!=1:raise RuntimeError('expected exactly one GP-5 MIDI input/output')
     a.output.mkdir(parents=True,exist_ok=False)
     journal=a.output/'observations.jsonl'
-    windows={};loads={};states=[];token=700000;error=None;link=None;ir_configuration=None
+    windows={};loads={};states=[];token=700000;error=None;link=None;ir_configuration=None;slot_broken=False
     import re
     wire=stage/'firmwares/frost/dsp/firmware/protocol/timing_wire.h'
     m=re.search(r'#define FROST_LOAD_WINDOWS (\d+)u',wire.read_text(encoding='utf-8')) if wire.exists() else None
@@ -80,17 +80,23 @@ def main():
                 note('ir-configuration',ir_configuration)
             while True:
                 for index in range(load_windows):
-                    token+=1;s=slot_load_meter.read(exchange,index,token)
-                    note('slot',s)
-                    if s['available']:windows[s['seq']]=s
+                    # The nine-slot firmware's slot window (108 bytes) outgrows the app's
+                    # 100-byte reply buffer (main.c pl[PROTO_REPLY_MAX], 96 bytes of DSP
+                    # payload): its reply arrives truncated and fails to decode. Tolerate
+                    # that once and go on -- the load window (0x7f3d) carries the cost.
+                    if not slot_broken:
+                        token+=1
+                        try:s=slot_load_meter.read(exchange,index,token)
+                        except ValueError as e:s=dict(index=index,available=False,error=repr(e));slot_broken=True
+                        note('slot',s)
+                        if s['available']:windows[s['seq']]=s
                     token+=1;l=load_meter.read(exchange,index,token)
                     note('load',l)
                     if l['available']:loads[l['seq']]=l
                     if l['available'] and l['late_blocks']:
                         raise RuntimeError('late blocks observed; stopped without retry/reset')
-                    # Stop scanning once older windows are already paired.
-                    if s['available'] and l['available'] and s['seq']==l['seq'] and s['seq']<max(windows):
-                        if s['seq']-1 in windows and s['seq']-1 in loads:break
+                    # Stop scanning once the older window is already recorded.
+                    if l['available'] and l['seq'] and l['seq']-1 in loads:break
                 token+=1;state=line_meter.read(exchange,token);states.append(state);note('line',state)
                 if state['flags'] or state['chain_faults']:
                     raise RuntimeError('line flags or chain faults observed; stopped without retry/reset')
@@ -106,12 +112,13 @@ def main():
                 phase=a.phase,expected_package_sha256=image_sha,
                 identity_note='Expected artifact only; installation must be independently confirmed.',
                 elapsed_s=round(time.monotonic()-start,3),error=error,ir_configuration=ir_configuration,
-                paired_windows=pairs,unpaired_slot_sequences=sorted(windows.keys()-loads.keys()),
+                paired_windows=pairs,load_windows=[loads[s] for s in sorted(loads)],
+                slot_windows_known=bool(windows),unpaired_slot_sequences=sorted(windows.keys()-loads.keys()),
                 unpaired_load_sequences=sorted(loads.keys()-windows.keys()),
                 missing_slot_sequences=[s for s in range(min(seqs),max(seqs)+1) if s not in windows] if seqs else [],
                 line_states=states,journal=str(journal.resolve()),
                 journal_sha256=hashlib.sha256(journal.read_bytes()).hexdigest(),
-                interpretation='Window maxima are inclusive elapsed DWT cycles, not additive or isolated kernel costs. Initial retained windows may predate this phase; fades are unprofiled; latches/skipped blocks have no slot timings.')
+                interpretation='Window maxima are inclusive elapsed DWT cycles, not additive or isolated kernel costs. load_windows carry the 0x7f3d process means (the cost method of engine/load_costs.h: the block mean over the same chain without it); the nine-slot firmware's slot window (108 bytes) outgrows the app reply buffer (96 bytes) and reads unavailable there. Initial retained windows may predate this phase; fades are unprofiled; latches/skipped blocks have no slot timings.')
     a.report.parent.mkdir(parents=True,exist_ok=True)
     with a.report.open('x',encoding='utf-8') as f:json.dump(result,f,indent=2);f.write('\n')
     print('Recorded %d paired windows; report %s; error %s'%(len(pairs),a.report,error))
