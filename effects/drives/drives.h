@@ -35,4 +35,7 @@ float frost_ocd_sample(FrostDrive *s,float x,const float *p);
 float frost_ds1_sample(FrostDrive *s,float x,const float *p);
 float frost_rat_sample(FrostDrive *s,float x,const float *p);
 float frost_distplus_sample(FrostDrive *s,float x,const float *p);
+/* TS808 OPNR: OpenRig's TS808 (drive.rs sub-model 0) ported operation for operation; its own overlay module. */
+float frost_ts808opnr_sample(FrostDrive *s,float x,const float *p);
+void frost_ts808opnr_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
 #endif

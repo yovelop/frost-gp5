@@ -151,6 +151,7 @@ void bench_reset(unsigned k)
 #ifdef BENCH_BASSEQ
     else if(k==38)frost_basseq_reset((FrostBassEq *)&st);
 #endif
+    else if(k==39)frost_drive_reset((FrostDrive *)&st);   /* TS808 OPNR: effects/drives is always included */
 #ifdef BENCH_ROUND3
     else if(k==29){FrostNasty *s=(FrostNasty *)&st;s->buf=bench_mod.line.pcm;frost_nasty_reset(s);}
     else if(k==30){FrostEnsemble *s=(FrostEnsemble *)&st;s->buf=bench_mod.line.pcm;frost_ensemble_reset(s);}
@@ -253,6 +254,8 @@ void bench_block(unsigned k)
 #ifdef BENCH_BASSEQ
         by_block(frost_basseq_block,1.0f);
 #endif
+    }else if(k==39){
+        by_block(frost_ts808opnr_block,1.0f);   /* TS808 OPNR */
     }else if(k==36){
 #ifdef BENCH_PAD
         by_block(frost_pad_block,1.0f);

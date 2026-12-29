@@ -74,6 +74,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_PAD,       /* effects/pad: Synth Pad, FREEZE's pad at half rate with AUTO and SWEEP (delay ring) */
        FROST_HARMNY,    /* effects/harmny: diatonic harmonizer, SYNTH's tracker and WHAMMY's splicer (modulation ring) */
        FROST_BASSEQ,    /* effects/basseq: seven-band bass graphic EQ, the GEB-7's bands (EQ-9's sections) */
+       FROST_TS808_OPNR,/* effects/drives: OpenRig's TS808 (drive.rs sub-model 0) ported operation for operation */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 10 };
 /* Room reserved in the DSP's RAM tables (2026-12-14): an effect or an overlay module more moves no address there.

@@ -95,6 +95,7 @@ FROST_LOAD_LOOKUP static inline unsigned frost_load_mode_param(unsigned type)
     if(type==FROST_FRACTURE)return 6u;      /* FRACTURE */
     if(type==FROST_DELUXE||type==FROST_TWIN||type==FROST_AC30||type==FROST_JC120)return 7u;   /* the clean amp heads: AA at p[7] */
     if(type==FROST_SL100)return 8u;         /* SL-100: AA at p[8] */
+    if(type==FROST_TS808_OPNR)return 4u;    /* TS808 OPNR: its own four-position AA switch at p[4] */
     return FROST_LOAD_MODE_UNKNOWN;
 }
 /* NAM's mode: 1 while BASS, MIDDLE, TREBLE, LOW CUT or HIGH CUT does something (effects/nam). p: its parameters. */
@@ -103,9 +104,11 @@ FROST_LOAD_LOOKUP static inline unsigned frost_load_nam_mode(const float *p)
 {return p[3]!=0.0f || p[4]!=0.0f || p[5]!=0.0f || p[7]>=20.0f || p[8]<19999.0f;}
 /* How many values that parameter has. AA (2026-12-29): STOCK / 2x_AA on the
  * drives; STOCK / 2x_AA / 4x_AA on DRIVE, RANGER and CRUSH (their DSP share is
- * under 6.5 %, so they get the dearer 4x too). */
+ * under 6.5 %, so they get the dearer 4x too). TS808 OPNR (2026-12-29): its own
+ * four-position switch (STOCK / ADAA / 2x / 2x+ADAA -- its clip is OpenRig's
+ * fast_tanh, not the repo's soft clip), priced per mode in frost_load_aa_delta. */
 static inline unsigned frost_load_modes(unsigned type)
-{ return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:type==FROST_KLON?11u:
+{ return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:type==FROST_KLON?11u:type==FROST_TS808_OPNR?4u:
   type==FROST_OVERDRIVE||type==FROST_TREBLE_BOOST||type==FROST_CRUSHER?3u:2u; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
@@ -125,10 +128,16 @@ static uint32_t frost_load_dualecho_ram[2] FROST_RAM_TAIL;
 #endif
 /* The AA switch's estimated delta (load_costs.h), in hundreds; 0 = the table's default
  * (STOCK, or a mode-unknown read). Pedal-measured per type (2026-12-29, load_costs.h):
- * frost_load_aa_2x / frost_load_aa_4x hold 0 for the types without an AA mode. */
+ * frost_load_aa_2x / frost_load_aa_4x hold 0 for the types without an AA mode.
+ * TS808 OPNR (2026-12-29): its own four-position switch (frost_load_modes 4), priced here --
+ * NOT measured, estimates from the measured 2x_AA lattice deltas (SCREAM 24,546, DRIVE 23,587):
+ * ADAA (ADAA1 at 48 kHz, one clip) about 2,000; 2x (the plain s1 lattice) about 22,000;
+ * 2x+ADAA (the lattice with ADAA1 on both substreams) 25,100 (SCREAM's + 2 %). The pedal
+ * re-measures them (tools/measure_aa_modes.py / the slot-load meter) and the table follows. */
 FROST_LOAD_LOOKUP static inline uint32_t frost_load_aa_delta(unsigned type,unsigned mode)
 {
     if(type>=FROST_EFFECTS)return 0;
+    if(type==FROST_TS808_OPNR){if(mode==1u)return 20u;if(mode==2u)return 220u;if(mode==3u)return 251u;return 0u;}
     if(mode==1u)return frost_load_aa_2x[type];
     if(mode==2u)return frost_load_aa_4x[type];
     return 0;

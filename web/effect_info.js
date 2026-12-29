@@ -109,6 +109,7 @@ export const INFO = {
   58: ['A volume swell: each note fades in after a pause, for violin-like, bowed sounds.', ['Boss SG-1 Slow Gear']],
   59: ['A five-band graphic EQ voiced like a classic California lead amp, made for the "V" curve after an amp.', ['Mesa/Boogie Mark IIC+ graphic EQ']],
   116: ['A seven-band graphic EQ for bass with the GEB-7\'s bands, 50 Hz to 10 kHz, ±15 dB each, plus output level.', ['Boss GEB-7']],
+  117: ['A Tube Screamer from OpenRig\'s open firmware, ported operation for operation: a fixed one-pole high-pass into a gain stage, a tanh clipper, a clean blend and a tone low-pass, with STOCK / ADAA / 2x / 2x+ADAA anti-aliasing modes.', ['Boss TS808', 'OpenRig']],
   83: ['A smooth optical studio compressor, a gentle leveller with a soft attack and a two-stage release.', ['Teletronix LA-2A']],
   89: ['A de-esser: it tames harsh picked or sung "S" sounds in the 4 to 10 kHz range.', ['FabFilter Pro-DS']],
   90: ['An exciter that adds harmonics above TUNE for more air and presence.', ['Aphex Aural Exciter']],

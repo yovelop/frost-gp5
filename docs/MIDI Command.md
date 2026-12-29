@@ -556,6 +556,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
 | SCREAM | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 MODEL** (CLASSIC / BRIGHT); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| TS808 | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 BLEND** (0–100); **4 AA** (STOCK / ADAA / 2x / 2x+ADAA) |
 | BLUESY | **0 GAIN** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS); **4 AA** (STOCK / 2x_AA) |
 | HORSE | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100); **3 INSTR** (GTR / BASS); **4 OS** (STOCK / x2f / pw4 / AA2 / AA4 / A22 / A3f / 2XF16 / 2XF96 / 1.5XF32 / 1.5XF64) |
 | BREAK | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 MODE** (OD / BOOST / DIST); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |

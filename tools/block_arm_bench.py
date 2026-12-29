@@ -49,7 +49,9 @@ SETTINGS=[('TAPE',0,(350.,40.,30.,35.,40.,30.,0.,0.)),
   ('GRAIN eco',35,(300.,80.,1.,1.,0.,20.,30.,0.,50.)),('GRAIN hq 3 grains',35,(300.,80.,2.,3.,50.,100.,90.,1.,50.)),
   ('PAD auto sweep',36,(0.,25.,40.,65.,60.,1.,1.,1.,100.,60.)),
   ('HARMNY 3rd up',37,(0.,0.,0.,50.,50.,50.)),('HARMNY oct up',37,(0.,0.,3.,50.,100.,50.)),
-  ('BASSEQ bands',38,(6.,-3.,-4.5,2.,3.,4.,-6.,0.))]
+  ('BASSEQ bands',38,(6.,-3.,-4.5,2.,3.,4.,-6.,0.)),
+  ('TS808 OPNR',39,(33.,54.,57.,0.,0.)),('TS808 OPNR ADAA',39,(33.,54.,57.,0.,1.)),
+  ('TS808 OPNR 2x',39,(33.,54.,57.,0.,2.)),('TS808 OPNR 2x+ADAA',39,(33.,54.,57.,0.,3.))]
 class Emu(pab.Emu):
     """Also counts VDIV.F32 / VSQRT.F32."""
     def __init__(s,path):
@@ -97,5 +99,5 @@ def main():
     for n,_,_ in SETTINGS:
         b,w=r['base'][0][n],r['work'][0][n]
         print('%-15s instr max %6d -> %6d   est. cycles mean %6d -> %6d  max %6d -> %6d (%+.0f%%)'%(n,b[1],w[1],b[2],w[2],b[3],w[3],100.*(w[3]/b[3]-1) if b[3] else 0.))
-    for m in ('acoustic','vintage_fuzz','univibe','muff','dm2','rat','bb','timmy','deess','exciter','bass','bassamp','suboct','basswah','stutter','tapestop','glitch','fracture','autopan','ricochet','filtramp','havoc','pitchdly','bassdrv','freqout','point','gatelope','powersag'):print('overlay %-13s %5d -> %5d bytes'%(m,r['base'][1].get(m,0),r['work'][1].get(m,0)))
+    for m in ('acoustic','vintage_fuzz','univibe','muff','dm2','rat','bb','timmy','deess','exciter','bass','bassamp','suboct','basswah','stutter','tapestop','glitch','fracture','autopan','ricochet','filtramp','havoc','pitchdly','bassdrv','freqout','point','gatelope','powersag','ts808opnr'):print('overlay %-13s %5d -> %5d bytes'%(m,r['base'][1].get(m,0),r['work'][1].get(m,0)))
 if __name__=='__main__':main()

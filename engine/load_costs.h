@@ -38,6 +38,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      24700, 21700, 10300, 22600, 53300, 28000, 9700, 12600,
      7400, 15900, 39800, 17200, 16200, 13100, 12100, 43900,
      58400, 29500, 33000, 71400, 21100,
+     /* 117 TS808 OPNR: NOT measured. OpenRig's TS808 port -- the same op budget as CLEARDRV (HP, gain,
+      * Pade clipper, blend, LP, level; measured 14,300 on 2026-12-24): 14,300 + 2 % = 14,586, rounded up.
+      * Its AA modes (2026-12-29: STOCK / ADAA / 2x / 2x+ADAA) are priced per mode in frost_load_aa_delta
+      * (load_budget.h), likewise estimated, not measured.
+      * Measure with tools/block_arm_bench.py (TS808 OPNR) and on the pedal. */
+     14600
 };
 /* NAM with its tone or cuts in use (type 33 in the table: all flat). Pedal 2026-12-23, NAM alone over the empty chain, median:
  * 11,012 flat, 15,394 tone, 15,622 both cuts, 20,015 everything. An earlier image measured 13,272 flat, so the table keeps
@@ -123,7 +129,7 @@ static const uint16_t frost_load_aa_2x[FROST_EFFECTS] FROST_XRODATA={
      225, 0, 0, 0, 0, 0, 218, 0,
       0, 0, 0, 0, 353, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0
+      0, 0, 0, 0, 0, 0
 };
 static const uint16_t frost_load_aa_4x[FROST_EFFECTS] FROST_XRODATA={
       0, 0, 0, 0, 519, 0, 0, 0,
@@ -140,7 +146,7 @@ static const uint16_t frost_load_aa_4x[FROST_EFFECTS] FROST_XRODATA={
       0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0,
       0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0
+      0, 0, 0, 0, 0, 0
 };
 typedef char FrostLoadAa2xTable[(sizeof frost_load_aa_2x/sizeof frost_load_aa_2x[0]==FROST_EFFECTS)?1:-1];
 typedef char FrostLoadAa4xTable[(sizeof frost_load_aa_4x/sizeof frost_load_aa_4x[0]==FROST_EFFECTS)?1:-1];

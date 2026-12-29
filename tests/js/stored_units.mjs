@@ -5,10 +5,10 @@ import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1
 const cat = JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const f = Math.fround;
 
-// Every effect type 0..116 is covered and agrees with the catalog exported from the firmware.
-assert.equal(STORED_TABLE.length, 117);
-assert.equal(Object.keys(cat.effects).length, 117);
-for (let t = 0; t < 117; t++) {
+// Every effect type 0..117 is covered and agrees with the catalog exported from the firmware.
+assert.equal(STORED_TABLE.length, 118);
+assert.equal(Object.keys(cat.effects).length, 118);
+for (let t = 0; t < 118; t++) {
   const ps = cat.effects[t].params;
   assert.equal(STORED_TABLE[t].length, ps.length, `type ${t} parameter count`);
   ps.forEach((p, k) => assert.deepEqual(STORED_TABLE[t][k].slice(0, 3), [p.min, p.max, p.scale], `type ${t} param ${k}`));

@@ -640,6 +640,16 @@ FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float 
 #else
 FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_basseq_sample(&s->basseq,x,p);}
 #endif
+/* effects/drives (TS808 OPNR): OpenRig's TS808 in its own overlay module; the drive state (z[0..2]),
+ * the same wrapper pattern; no workspace. */
+FROST_XCODE void frost_x_ts808opnr_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_ts808opnr_reset(FrostEffectState *s){frost_drive_reset(&s->drive);}
+FROST_XCODE float frost_x_ts808opnr_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_ts808opnr_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->drive,x,p,FROST_TS808_OPNR);}
+#else
+FROST_XCODE float frost_x_ts808opnr_sample(FrostEffectState *s,float x,const float *p){return frost_ts808opnr_sample(&s->drive,x,p);}
+#endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s)   /* 2026-12-24 (option A): as PITCHDLY's */
@@ -953,6 +963,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_PAD,"PAD",0,FROST_LIB_PAD,0,frost_x_pad,sizeof(FrostPad),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_HARMNY,"HARMNY",0,FROST_LIB_HARMNY,0,frost_x_harmny,sizeof(FrostHarmny),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_BASSEQ,"BASSEQ",0,FROST_LIB_BASSEQ,0,frost_x_basseq,sizeof(FrostBassEq),0),
+    FROST_LIB_ENTRY(FROST_TS808_OPNR,"TS808",0,FROST_LIB_TS808_OPNR,0,frost_x_ts808opnr,sizeof(FrostDrive),0),
 };
 #undef FROST_EFFECT_ENTRY
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)

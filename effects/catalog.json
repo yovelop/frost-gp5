@@ -787,6 +787,13 @@
       "folder": "effects/basseq",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "ts808opnr",
+      "type_id": 117,
+      "folder": "effects/drives",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

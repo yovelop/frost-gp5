@@ -37,8 +37,9 @@ def phases(cat):
                 for m in range(int(e['params'][mp]['max']) + 1):
                     out.append((t, e['short'], mp, m, f'os{m}', {0: 70.0, 1: 50.0, 2: 50.0, 3: 0.0}))
             else:
+                labels = e['params'][mp].get('labels') or AA_LABELS   # TS808 OPNR: its own labels (STOCK / ADAA / 2x / 2x+ADAA)
                 for m in range(int(e['params'][mp]['max']) + 1):
-                    out.append((t, e['short'], mp, m, AA_LABELS[m], {}))
+                    out.append((t, e['short'], mp, m, labels[m], {}))
     return out
 
 
@@ -57,8 +58,8 @@ def main():
     journal = (a.output / 'observations.jsonl').open('w', encoding='utf-8')
     cat = catalog()
     result = dict(date=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                  kind='physical per-mode DSP profiling', image='flashed 0.5.6',
-                  sha256=(ROOT / 'build' / 'frost-0.5.6' / 'SHA256SUMS.txt').read_text(encoding='utf-8').split()[0],
+                  kind='physical per-mode DSP profiling', image='flashed 0.5.8',
+                  sha256=(ROOT / 'build' / 'frost-0.5.8' / 'SHA256SUMS.txt').read_text(encoding='utf-8').split()[0],
                   phases={})
     error = None
     try:

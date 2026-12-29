@@ -659,6 +659,22 @@ preamp. **PRESENCE** drives the very top and comes in hard past about 80,
 (50 = the original's level, 100 = +6 dB). It works on guitar too, as a
 thick, mid-heavy drive. It has its own small state (no workspace).
 
+**TS808** (OVERDRIVE, TS808 OPNR) is a faithful port of OpenRig's TS808
+(its open firmware, askitcommv-bit/openrig-tonex-one), for A/B against
+SCREAM: the same Tube Screamer idea, but OpenRig's topology operation for
+operation. The signal goes through a fixed one-pole high-pass (~680 Hz at
+48 kHz) into a gain stage (1.8 + 18 x DRIVE) and a tanh clipper clamped at
++/-2.5 -- no feedback loop, no diodes. **BLEND** mixes the clean guitar
+back in: the model always keeps a 14 % clean share, and BLEND adds up to
+75 % more on top. **TONE** is a one-pole low-pass after the clipper (higher
+is brighter) and **LEVEL** is the output (a linear gain, up to 2.2x).
+OpenRig's coefficients are fixed numbers at its 48 kHz rate, so they stay
+as literals; the effect has no INSTR -- a port, not a voiced model.
+**AA** picks the dirt path: **STOCK** is the faithful 48 kHz port (the
+default), **ADAA** runs the clip through ADAA1 at 48 kHz, **2x** runs it up
+the 96 kHz lattice, **2x+ADAA** does both -- anti-aliasing modes added to
+the port, priced per mode. Its own small state (no workspace).
+
 **FREQOUT** (PITCH) is controlled amp feedback in the spirit of the
 DigiTech FreqOut. Hold a note and, after **ONSET** (40 ms to 1.8 s), a
 harmonic of it swells in and sings as long as the string rings. **TYPE**

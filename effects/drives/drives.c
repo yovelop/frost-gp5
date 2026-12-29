@@ -527,4 +527,96 @@ FROST_HOT FROST_NOINLINE FROST_OVL(distplus) void frost_distplus_block(void *sta
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(distplus) float frost_distplus_sample(FrostDrive *s,float x,const float *p)
 {float y;frost_distplus_block(s,&x,&y,1u,p,0);return y;}   /* INSTR: one copy of the step (bit-identical to the old entry) */
+
+/* TS808 OPNR (117): OpenRig's TS808 (askitcommv-bit/openrig-tonex-one, drive.rs sub-model 0 and the C
+ * default branch), ported operation for operation -- the same skeleton as SCREAM but its own topology:
+ * a fixed one-pole high-pass (coefficient 0.915, ~680 Hz at 48 kHz, OpenRig's fixed number) -> gain
+ * 1.8 + 18 * drive -> fast_tanh (the Pade curve, clamped at +/-2.5, not ADAA and not the feedback loop)
+ * -> clean blend (the model keeps a 14 % clean share; BLEND adds up to 75 % more) -> one-pole low-pass
+ * after the clipper (0.07 + 0.36 * tone) -> level (linear, up to 2.2x). OpenRig's coefficients are fixed
+ * numbers at its 48 kHz rate, so they stay as literals here (rate-dependent, as in OpenRig). Its knobs are
+ * p0..127; the human knobs 0..100 carry the same normalized values (drv_n = p * 0.01, lvl = p * 0.022,
+ * blend = p * 0.0075). State: z[0] the HP's x1, z[1] the HP's y1, z[2] the tone LP; c[0..3] the gain,
+ * the LP coefficient, the level and the blend. No INSTR. AA (p[4], 2026-12-29): 0 STOCK -- the faithful
+ * 48k port (the default: old presets keep their sound); 1 ADAA -- the same clip through ADAA1 at 48 kHz;
+ * 2 2x -- the clip runs up the published s1 lattice (48->96->48) plain; 3 2x+ADAA -- the lattice with
+ * ADAA1 on both substreams. Its clip is OpenRig's fast_tanh, so the ADAA1 helper below is the port's
+ * own (the curve is frost_soft_clip's, the rail at +/-2.5); the lattice state is the free z[12..23]
+ * pack (up z[12..17], down z[18..23]); the ADAA1 holder is z[3], at the running rate, shared by both
+ * substreams as the stock ADAA1 does. */
+static inline __attribute__((always_inline)) float ts808opnr_tanh(float x)
+{
+    if(x>2.5f)return 1.0f;
+    if(x<-2.5f)return -1.0f;
+    float x2=x*x;
+    return x*(27.0f+x2)/(27.0f+9.0f*x2);
+}
+/* ADAA1 of the fast_tanh curve: the segment average of F, F = x^2/18 + (4/3) ln((x^2+3)/3) within the
+ * rail (+/-2.5; the same curve as frost_soft_clip), and F(2.5) + (a-2.5) beyond (F(2.5)-2.5 = -0.65142943;
+ * the rail is exactly +/-1). Same structure as frost_soft_clip_aa with the 2.5 rail: the closed form where
+ * both inputs are inside (t = (x-p)(x+p)/(6+x^2+p^2)), the F difference for the rare large jumps (the LOG2
+ * far call, out of the hot path's budget but rare), the midpoint clip for a tiny step across the rail.
+ * z[0] = the previous input; zeroed state is consistent (F(0) = 0). */
+static inline __attribute__((always_inline)) float ts808opnr_tanh_af(float x)
+{
+    float a=x<0.0f?-x:x;
+    if(a>=2.5f)return a-0.65142943f;
+    return x*x*(1.0f/18.0f)+0.92419624f*FROST_AA_LOG2(1.0f+x*x*(1.0f/3.0f));
+}
+static inline __attribute__((always_inline)) float ts808opnr_tanh_aa(float *z,float x)
+{
+    float p=z[0],d=x-p;z[0]=x;
+    if(x>=2.5f && p>=2.5f)return 1.0f;
+    if(x<=-2.5f && p<=-2.5f)return -1.0f;
+    if(x<=2.5f && x>=-2.5f && p<=2.5f && p>=-2.5f){
+        /* (F(x)-F(p))/(x-p) = (x+p)/18 + (8/3) S(t^2) (x+p)/(6+x^2+p^2), t = (x-p)(x+p)/(6+x^2+p^2) */
+        float s=x+p,q=1.0f/(6.0f+x*x+p*p),t=d*s*q;
+        if(t<=0.33333333f && t>=-0.33333333f)
+            return s*(1.0f/18.0f)+2.66666667f*frost_aa_atanh_s(t*t)*s*q;
+    }
+    if(d>1e-3f || d< -1e-3f)return (ts808opnr_tanh_af(x)-ts808opnr_tanh_af(p))/d;
+    return ts808opnr_tanh(0.5f*(x+p));
+}
+static inline __attribute__((always_inline)) void ts808opnr_knobs(FrostDrive *s,const float *p)
+{
+    if(frost_knobs_changed(&s->kc,p,4u)){   /* 9-slot work: knob-derived values */
+        s->c[0]=1.8f+18.0f*(p[0]*0.01f);
+        s->c[1]=0.07f+(p[1]*0.01f)*0.36f;
+        s->c[2]=p[2]*0.022f;
+        s->c[3]=p[3]*0.0075f;
+    }
+}
+static inline __attribute__((always_inline)) float ts808opnr_step(FrostDrive *s,float x,const float *c,unsigned aa)
+{
+    float hp=0.915f*(s->z[1]+x-s->z[0]);
+    s->z[0]=x;s->z[1]=hp;
+    float v=hp*c[0],wet;   /* the clipper's drive */
+    /* AA (2026-12-29): 1 ADAA -- the clip through ADAA1 at 48 kHz; 2 2x -- the published s1 lattice
+     * (48->96->48) with the plain clip on both substreams (even, then odd); 3 2x+ADAA -- the lattice
+     * with ADAA1 on both substreams (the same holder, as the stock ADAA1 does). */
+    if(aa==1u)wet=ts808opnr_tanh_aa(&s->z[3],v);
+    else if(aa==2u || aa==3u){
+        float ye,yo;
+        hr_hiir_int(s->z+12,v,&ye,&yo);
+        if(aa==2u){ye=ts808opnr_tanh(ye);yo=ts808opnr_tanh(yo);}
+        else{ye=ts808opnr_tanh_aa(&s->z[3],ye);yo=ts808opnr_tanh_aa(&s->z[3],yo);}
+        wet=hr_hiir_dec(s->z+18,ye,yo);
+    }
+    else wet=ts808opnr_tanh(v);
+    float cm=0.14f+c[3]*(1.0f-0.14f);
+    float mix=wet*(1.0f-cm)+x*cm;
+    s->z[2]+=c[1]*(mix-s->z[2]);
+    return s->z[2]*c[2];
+}
+/* 9-slot work: the knob-derived coefficients are computed once per call; the block entry runs a whole
+ * settled block with them (bit-identical to the per-sample entry, which keeps the same order). */
+FROST_HOT FROST_NOINLINE FROST_OVL(ts808opnr) void frost_ts808opnr_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive *s=(FrostDrive *)state;const float *c;(void)p_start;ts808opnr_knobs(s,p);c=s->c;
+    unsigned aa=(unsigned)(p[4]+0.5f);if(aa>3u)aa=3u;   /* AA (p[4]): read here, a change takes effect on the next block */
+    unsigned i;for(i=0;i<n;++i)y[i]=ts808opnr_step(s,x[i],c,aa);
+}
+/* One copy of the model in the overlay module (pool space): a one-sample block. */
+FROST_HOT FROST_NOINLINE FROST_OVL(ts808opnr) float frost_ts808opnr_sample(FrostDrive *s,float x,const float *p)
+{float y;frost_ts808opnr_block(s,&x,&y,1u,p,0);return y;}
 #include "../../engine/overlay_far_off.h"

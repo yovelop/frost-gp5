@@ -70,7 +70,7 @@ class LibraryTests(unittest.TestCase):
         return self.run_(x)[warm:]
     # ---------------- registry/controls ----------------
     def test_registry_appends_ids_and_keeps_original_nine(self):
-        c=self.c;self.assertEqual(c.lib_effect_count(),117)   # KLONOS folded into HORSE 2026-12-28
+        c=self.c;self.assertEqual(c.lib_effect_count(),118)   # TS808 OPNR appended 2026-12-29
         SD1,MT2,HM2,FZ2,VFACE,MUFF,CRUSHER,CLIPPER,OCTAVIA,FRACTURE,TIMMY,TREBLE,TAPESAT,BASSDRV=62,63,64,65,43,56,54,76,81,94,88,40,69,100
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[2,1,3,3,4,3,4,3,4])   # GAIN: merged Gain/Boost now has GAIN dB + BRIGHT; CHORUS INSTR; OVERDRIVE +AA (2026-12-29)
         counts={TS:6,BD2:5,KLON:5,BB:6,OCD:6,DS1:4,RAT:6,DISTPLUS:4,   # drives +INSTR (BASS mode); KLON +OS (2026-12-26: STOCK plus the centaur modes; KLONOS folded in 2026-12-28); +AA on all but KLON (2026-12-29: the allpass dirt modes, appended last)
@@ -88,7 +88,7 @@ class LibraryTests(unittest.TestCase):
                 lo,hi,init,flags=(c.lib_bound(t,p,i) for i in range(4))
                 self.assertTrue(lo<=init<=hi,(t,p))
                 if flags:self.assertEqual(init,int(init))
-        self.assertEqual(c.lib_parameter_count(117),0)
+        self.assertEqual(c.lib_parameter_count(118),0)
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})
