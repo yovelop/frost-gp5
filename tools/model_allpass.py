@@ -193,6 +193,60 @@ def allpass_4x(d):
         ys[n] = dn3.dec(g, h2)
     return ys
 
+# ---------------------------------------------------------------- 9-tap FIR pair (x2f / pw4)
+FIR9 = [-0.003155761, -0.044609537, 0.021470688, 0.547910138, 0.956768943,
+        0.547910138, 0.021470688, -0.044609537, -0.003155761]   # hamming sinc fc 23.04k@96k
+
+class ClipW4:
+    """centaur_clip_w4 with carried state: fast ADAA4 -- the soft / germanium clip of the
+    FOUR-sample moving average (the three previous inputs per clipper; the state persists
+    across consecutive clips, u then v, as in drives.c)."""
+    def __init__(self):
+        self.zs = [0.0, 0.0, 0.0]; self.zg = [0.0, 0.0, 0.0]
+    def step(self, u):
+        x = u * (1.0 / 6.0)
+        m = (self.zs[0] + self.zs[1] + self.zs[2] + x) * 0.25
+        self.zs[2] = self.zs[1]; self.zs[1] = self.zs[0]; self.zs[0] = x
+        v = 6.0 * soft_clip(m)
+        x = v * (1.0 / 0.35)
+        m = (self.zg[0] + self.zg[1] + self.zg[2] + x) * 0.25
+        self.zg[2] = self.zg[1]; self.zg[1] = self.zg[0]; self.zg[0] = x
+        return 0.35 * germanium_clip(m) * 2.2
+
+def fir9_pair(x):
+    """centaur_fir9_pair: the pre-add-folded 9-tap 2x polyphase pair, in the fold form the
+    DSP uses (the even arm: h0*(x0+x4) + h2*(x1+x3) + h4*x2; the odd arm: h1*(x0+x3) +
+    h3*(x1+x2)). Zero history before the first sample, as the cleared workspace. Verified
+    vs the unfolded dots to 2.4e-7 (build/bitexact054.c)."""
+    n = len(x)
+    u = np.empty(n); v = np.empty(n)
+    for k in range(n):
+        x0 = float(x[k])
+        x1 = float(x[k - 1]) if k else 0.0
+        x2 = float(x[k - 2]) if k >= 2 else 0.0
+        x3 = float(x[k - 3]) if k >= 3 else 0.0
+        x4 = float(x[k - 4]) if k >= 4 else 0.0
+        u[k] = FIR9[0] * (x0 + x4) + FIR9[2] * (x1 + x3) + FIR9[4] * x2
+        v[k] = FIR9[1] * (x0 + x3) + FIR9[3] * (x1 + x2)
+    return u, v
+
+def x2f(d):
+    """x2f (HORSE OS 1): the 9-tap FIR pair at 96k, plain clippers on both substreams,
+    box-average decimation (drives.c: centaur_fir9_pair -> clip -> 0.5*(u+v))."""
+    u, v = fir9_pair(d)
+    return np.array([0.5 * (clip_plain(a) + clip_plain(b)) for a, b in zip(u, v)])
+
+def pw4(d):
+    """pw4 (HORSE OS 2): the 9-tap FIR pair, fast ADAA4 (ClipW4, carried state, u then v),
+    box-average decimation."""
+    u, v = fir9_pair(d)
+    c = ClipW4()
+    ys = np.empty(len(d))
+    for k in range(len(d)):
+        uc = c.step(u[k]); vc = c.step(v[k])
+        ys[k] = 0.5 * (uc + vc)
+    return ys
+
 # ---------------------------------------------------------------- HOSFIR tables (horse_os_fir.h)
 A95 = [-0.000006193, 0.000022939, -0.000055892, 0.000113671, -0.000207470, 0.000351367,
        -0.000562613, 0.000861899, -0.001273667, 0.001826524, -0.002553895, 0.003495146,
@@ -482,6 +536,8 @@ def main():
 
     modes = {
         'STOCK':          stock_path(d),
+        'x2f_9tap':       x2f(d),
+        'pw4_9tap':       pw4(d),
         'allpass_2x':     allpass_2x(d, aa=False),
         'allpass_2x_AA':  allpass_2x(d, aa=True),
         'allpass_4x':     allpass_4x(d),
@@ -492,6 +548,8 @@ def main():
     }
     probe_fns = {
         'STOCK':          stock_path,
+        'x2f_9tap':       x2f,
+        'pw4_9tap':       pw4,
         'allpass_2x':     lambda x: allpass_2x(x, aa=False),
         'allpass_2x_AA':  lambda x: allpass_2x(x, aa=True),
         'allpass_4x':     allpass_4x,

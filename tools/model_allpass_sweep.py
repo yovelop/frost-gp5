@@ -31,6 +31,8 @@ print('sweep built; rendering modes...')
 
 modes = {
     'STOCK':           m.stock_path(d),
+    'x2f_9tap':        m.x2f(d),
+    'pw4_9tap':        m.pw4(d),
     'allpass_2x':      m.allpass_2x(d, aa=False),
     'allpass_2x_AA':   m.allpass_2x(d, aa=True),
     'allpass_4x':      m.allpass_4x(d),
