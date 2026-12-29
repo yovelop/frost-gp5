@@ -144,7 +144,7 @@ class PresetClientTests(unittest.TestCase):
         for t in (10,14,15,56,62,64,13,63,65):self.assertLessEqual(swap(2,t),budget,t)
         self.assertLessEqual(swap(2,11),budget)                                   # HORSE mode-unknown costs its default (STOCK, 35,700): the nine-slot chain fits (170,000 of 211,000) on the 2026-12-28 measured table
         self.assertLessEqual(est(live[:2]+[(11,0)]+live[3:]),budget)               # HORSE at STOCK (35,700) fits too
-        self.assertGreater(est(live[:2]+[(11,8)]+live[3:]),budget)                 # HORSE at 2XF96 (measured 157,373 + 2 % = 160,600) overloads the nine-slot chain (294,900); the OS edit is refused where the dearer mode would not fit
+        self.assertGreater(est(live[:2]+[(11,10)]+live[3:]),budget)                # HORSE at 1.5XF64, the dearest OS mode (125,100 cycles), overloads the nine-slot chain; the OS edit is refused where the dearer mode would not fit
         for t in (42,18):self.assertLessEqual(swap(6,t),budget,t)
         self.assertEqual(swap(6,42)-est(live),23500-15600)                              # TAPE in DIGI's place
         self.assertLessEqual(swap(3,31),budget);self.assertLessEqual(swap(7,(19,2)),budget);self.assertLessEqual(swap(8,37),budget)

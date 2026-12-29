@@ -15,6 +15,13 @@ class LiveHostTests(unittest.TestCase):
         cls.c=ct.CDLL(str(build(ROOT/('build/live_host'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/slot_editor_host.c',includes=[ROOT/'tests/stubs'])))
         cls.c.ge_actual_value.restype=ct.c_float
     def setUp(self):self.c.ge_init();self.settle()
+    def instr(self,t):
+        """The index of effect t's INSTR parameter, by name: the AA switch was appended after it (2026-12-29),
+        so INSTR is no longer the last parameter. None where the model has no INSTR."""
+        self.c.ge_human_count.restype=ct.c_uint;self.c.ge_human_name.restype=ct.c_char_p
+        for p in range(self.c.ge_human_count(t)):
+            if self.c.ge_human_name(t,p)==b'INSTR':return p
+        return None
     def settle(self,n=300):
         for _ in range(n):self.c.ge_paint();self.c.ge_pump(1)
     def host(self,q):
@@ -59,22 +66,22 @@ class LiveHostTests(unittest.TestCase):
         self.assertEqual((r[3+5],r[3+2*N+5]),(34,1))                      # never reported settled and still off
         self.assertEqual(self.host([0x7e,0x16,5,0]),b'\x7e\x16\x01');self.settle();self.assertEqual(on(5),(0,0))
     def test_instrument_bass_sets_instr_of_new_effects_only(self):
-        """GLOBAL SETTINGS > AUDIO > INSTRUMENT BASS: an effect added to a block starts with INSTR BASS (its last
-        switch), on the pedal and in the DSP. Effects already in the chain keep their INSTR, a model without INSTR
-        is left alone, and GTR (the default) adds effects as they are."""
-        TS,BD2,DROP=9,10,34;c=self.c
+        """GLOBAL SETTINGS > AUDIO > INSTRUMENT BASS: an effect added to a block starts with INSTR BASS (its INSTR
+        switch, which the AA switch now follows), on the pedal and in the DSP. Effects already in the chain keep their
+        INSTR, a model without INSTR is left alone, and GTR (the default) adds effects as they are."""
+        TS,BD2,DROP=9,10,34;c=self.c;iT,iB=self.instr(TS),self.instr(BD2)
         try:
             self.assertEqual(self.host([0x7e,0x17,3,TS]),b'\x7e\x17\x01');self.settle()   # GTR: as before
-            self.assertEqual(self.slot(3)['values'][-1],0)
+            self.assertEqual(self.slot(3)['values'][iT],0)
             c.ge_set_bass_input(1)
             self.assertEqual(self.host([0x7e,0x17,4,BD2]),b'\x7e\x17\x01');self.settle()
-            d=self.slot(4);self.assertEqual((d['type'],d['values'][-1]),(BD2,1))
-            self.assertAlmostEqual(c.ge_actual_value(4,d['count']-1),1.0,places=5)
-            self.assertEqual(self.slot(3)['values'][-1],0)                                   # already there: kept
+            d=self.slot(4);self.assertEqual((d['type'],d['values'][iB]),(BD2,1))
+            self.assertAlmostEqual(c.ge_actual_value(4,iB),1.0,places=5)
+            self.assertEqual(self.slot(3)['values'][iT],0)                                   # already there: kept
             self.assertEqual(self.host([0x7e,0x17,3,TS]),b'\x7e\x17\x01');self.settle()    # same type again: kept
-            self.assertEqual(self.slot(3)['values'][-1],0)
-            self.assertEqual(self.host([0x7e,0x15,4,d['count']-1,0,0]),b'\x7e\x15\x01');self.settle()
-            self.assertEqual(self.slot(4)['values'][-1],0)                                   # and it can be set back
+            self.assertEqual(self.slot(3)['values'][iT],0)
+            self.assertEqual(self.host([0x7e,0x15,4,iB,0,0]),b'\x7e\x15\x01');self.settle()
+            self.assertEqual(self.slot(4)['values'][iB],0)                                   # and it can be set back
             self.assertEqual(self.host([0x7e,0x17,5,DROP]),b'\x7e\x17\x01');self.settle()   # no INSTR: as added with GTR
             bass=self.slot(5);self.assertEqual(bass['type'],DROP)
             c.ge_set_bass_input(0)
