@@ -2006,7 +2006,8 @@ export class LiveView extends EventTarget {
       const d = this.vals?.[s], eff = catalog?.effects[d?.type];
       if (!eff || d.type !== c.types[s]) continue;
       const ps = eff.params, last = ps.length - 1;
-      const p = ps[last]?.name === 'INSTR' ? last : ps.findIndex(x => x.name === 'PICKUP' && x.labels?.[x.max] === 'BASS');
+      const p = ps[last]?.name === 'INSTR' ? last : ps[last]?.name === 'AA' && ps[last - 1]?.name === 'INSTR' ? last - 1   /* AA trails INSTR (2026-12-29) */
+        : ps.findIndex(x => x.name === 'PICKUP' && x.labels?.[x.max] === 'BASS');
       if (p >= 0 && d.values[p] !== undefined) out.push({ s, p, bass: ps[p].max, value: d.values[p] });
     }
     return out;

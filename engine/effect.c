@@ -987,6 +987,9 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,voi
     else if(d && type==FROST_DROP){s->state.drop.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_NAM){s->state.nam.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_KLON){s->state.drive.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.drive.osfir);d->reset(&s->state);}   /* HORSE: the OSFIR oversampling state (OS 7..10) in the modulation workspace, via FrostDrive.osfir */
+    else if(d && (type==FROST_SD1 || type==FROST_MT2 || type==FROST_HM2 || type==FROST_FZ2)){s->state.drive2.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.drive2.osfir);d->reset(&s->state);}   /* drives2: the AA mode's lattice in the modulation workspace, via FrostDrive2.osfir (frost_drive2_reset's z[] loop leaves it in place) */
+    else if(d && type==FROST_BASSDRV){d->reset(&s->state);s->state.bassdrv.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.bassdrv.osfir);}   /* BASSDRV: its reset memsets the whole struct, so the pointer is assigned after it */
+    else if(d && (type==FROST_DELUXE || type==FROST_TWIN || type==FROST_AC30 || type==FROST_JC120)){d->reset(&s->state);s->state.amphead.osfir=(struct FrostHorseOsFir *)workspace;horse_osfir_reset(s->state.amphead.osfir);}   /* the clean amp heads: frost_amphead_reset preserves its osfir pointer (so a history reset must not null it); assign after the reset, as BASSDRV (2026-12-29) */
     else if(d && frost_type_is_modulation(type) && type!=FROST_CHORUS && type!=FROST_FLANGER){s->state.mod.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d)d->reset(&s->state);
 }
@@ -1004,6 +1007,9 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_DROP:return s->state.drop.ring;
     case FROST_NAM:return s->state.nam.ring;
     case FROST_KLON:return s->state.drive.osfir;   /* HORSE: the OSFIR oversampling state in the modulation workspace */
+    case FROST_SD1:case FROST_MT2:case FROST_HM2:case FROST_FZ2:return s->state.drive2.osfir;   /* the AA mode's lattice */
+    case FROST_BASSDRV:return s->state.bassdrv.osfir;
+    case FROST_DELUXE:case FROST_TWIN:case FROST_AC30:case FROST_JC120:return s->state.amphead.osfir;   /* the clean amp heads' AA lattice */
     case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:return s->state.mod.ring;
     case FROST_REVERB:return s->state.reverb;
     case FROST_RV6:case FROST_SPRING:return s->state.reverb_model.ws;

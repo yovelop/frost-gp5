@@ -32,6 +32,8 @@
 typedef struct {
     float u;      /* ADAA1: the previous folded argument */
     float tone;   /* TONE low-pass state */
+    float aa_os[12];   /* the AA mode's allpass lattice (2026-12-29) */
+    float u96;    /* the AA mode's ADAA1: the previous folded argument at 96 kHz */
 } FrostFracture;
 void frost_fracture_reset(FrostFracture *s);
 float frost_fracture_sample(FrostFracture *s,float x,const float *p);

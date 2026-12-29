@@ -38,10 +38,10 @@ class BbModeTests(unittest.TestCase):
     # ---------------- helpers ----------------
     def render(self,x,p,which='bm_sample',chunk=64):
         c=self.c;c.bm_reset()
-        a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();q=(ct.c_float*5)(*p)
+        a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();q=(ct.c_float*len(p))(*p)
         (c.bm_block(a,b,len(x),q,chunk) if which=='bm_block' else getattr(c,which)(a,b,len(x),q))
         return list(b)
-    def params(self,gain=50.,tone=50.,vol=50.,mode=OD):return [gain,tone,vol,mode,GTR]
+    def params(self,gain=50.,tone=50.,vol=50.,mode=OD,aa=0.):return [gain,tone,vol,mode,GTR,aa]   # AA (p[5], 2026-12-29): STOCK by default
     def render_pieces(self,x,pieces,block=False):
         """Consecutive (MODE,count) pieces with the state carrying over (no
         reset between pieces), as when MODE is flipped while a signal plays.
@@ -49,7 +49,7 @@ class BbModeTests(unittest.TestCase):
         c=self.c;c.bm_reset();out=[];bounds=[];pos=0
         for mode,count in pieces:
             seg=x[pos:pos+count];pos+=count
-            a=(ct.c_float*len(seg))(*seg);b=(ct.c_float*len(seg))();q=(ct.c_float*5)(*self.params(mode=mode))
+            a=(ct.c_float*len(seg))(*seg);b=(ct.c_float*len(seg))();q=(ct.c_float*len(self.params(mode=mode)))(*self.params(mode=mode))
             (c.bm_block(a,b,len(seg),q,64) if block else c.bm_sample(a,b,len(seg),q))
             out+=list(b);bounds.append(pos)
         return out,bounds[:-1]
@@ -117,7 +117,7 @@ class BbModeTests(unittest.TestCase):
     def test_mode_follows_the_old_controls_of_the_exported_model(self):
         # MODE comes after the three original knobs; only the GTR / BASS switch (INSTR) is appended after it.
         e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(BB)]
-        self.assertEqual([p['name'] for p in e['params']],['GAIN','TONE','VOLUME','MODE','INSTR'])
+        self.assertEqual([p['name'] for p in e['params']],['GAIN','TONE','VOLUME','MODE','INSTR','AA'])   # +AA (2026-12-29)
         mode=e['params'][MODE]
         self.assertEqual((mode['min'],mode['max'],mode['step'],mode['initial'],mode['labels']),(0,2,1,0,['OD','BOOST','DIST']))
     @classmethod

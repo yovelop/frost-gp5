@@ -47,7 +47,7 @@ class FractureTests(unittest.TestCase):
         a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();q=(ct.c_float*len(p))(*p)
         (c.fr_block(a,b,len(x),q,chunk) if which=='fr_block' else c.fr_sample(a,b,len(x),q))
         return list(b)
-    def params(self,drive=40.,fract=0.,thresh=50.,tone_=60.,mix=100.,level=50.):return [drive,fract,thresh,tone_,mix,level]
+    def params(self,drive=40.,fract=0.,thresh=50.,tone_=60.,mix=100.,level=50.,aa=0.):return [drive,fract,thresh,tone_,mix,level,aa]   # AA (p[6], 2026-12-29): STOCK by default
     def test_block_entry_equals_the_sample_entry_in_every_chunk(self):
         x=[u+v for u,v in zip(noise(6000,.4),sine(6000,220.5,.5))]
         for fract in (0.,2.,4.):

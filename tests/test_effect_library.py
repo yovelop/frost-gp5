@@ -71,8 +71,10 @@ class LibraryTests(unittest.TestCase):
     # ---------------- registry/controls ----------------
     def test_registry_appends_ids_and_keeps_original_nine(self):
         c=self.c;self.assertEqual(c.lib_effect_count(),117)   # KLONOS folded into HORSE 2026-12-28
-        self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[2,1,3,3,3,3,4,3,4])   # GAIN: merged Gain/Boost now has GAIN dB + BRIGHT; CHORUS INSTR
-        counts={TS:5,BD2:4,KLON:5,BB:5,OCD:5,DS1:3,RAT:5,DISTPLUS:3,   # drives +INSTR (BASS mode); KLON +OS (2026-12-26: STOCK plus the centaur modes; KLONOS folded in 2026-12-28)
+        SD1,MT2,HM2,FZ2,VFACE,MUFF,CRUSHER,CLIPPER,OCTAVIA,FRACTURE,TIMMY,TREBLE,TAPESAT,BASSDRV=62,63,64,65,43,56,54,76,81,94,88,40,69,100
+        self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[2,1,3,3,4,3,4,3,4])   # GAIN: merged Gain/Boost now has GAIN dB + BRIGHT; CHORUS INSTR; OVERDRIVE +AA (2026-12-29)
+        counts={TS:6,BD2:5,KLON:5,BB:6,OCD:6,DS1:4,RAT:6,DISTPLUS:4,   # drives +INSTR (BASS mode); KLON +OS (2026-12-26: STOCK plus the centaur modes; KLONOS folded in 2026-12-28); +AA on all but KLON (2026-12-29: the allpass dirt modes, appended last)
+                SD1:5,MT2:8,HM2:6,FZ2:7,VFACE:5,MUFF:5,CRUSHER:4,CLIPPER:6,OCTAVIA:6,FRACTURE:7,TIMMY:7,TREBLE:4,TAPESAT:6,BASSDRV:7,   # the AA switch on the rest of the drives (2026-12-29)
                 DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:3,CE2:4,   # CE2 +MIX (2026-12-11), +INSTR; PH90 +INSTR
                 MISTRESS:5,M117:5,VIBE:5,VB2:5,   # +INSTR (BASS mode)
@@ -90,7 +92,7 @@ class LibraryTests(unittest.TestCase):
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})
-        self.assertEqual({t for t in range(52) if c.lib_workspace(t)==3},{6,7,11,CE2,MISTRESS,M117,VB2,POG,34})   # 11 HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace
+        self.assertEqual({t for t in range(52) if c.lib_workspace(t)==3},{6,7,11,CE2,MISTRESS,M117,VB2,POG,34,45,46,47,48})   # 11 HORSE: the OSFIR oversampling state (OS 12..15) in the modulation workspace; 45..48: the clean amp heads' AA lattice (2026-12-29)
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==4},{8,RV6,SPRING})
         self.assertEqual([c.lib_category(t) for t in DRIVES],[0]*5+[1]*3)
         self.assertEqual([c.lib_category(t) for t in (DD3,DM2,RV6,SPRING,PH90,POG,DYNA,NS2,0,3,34)],[2,2,3,3,4,8,5,5,6,6,8])

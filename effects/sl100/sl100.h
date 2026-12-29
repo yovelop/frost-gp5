@@ -10,6 +10,8 @@
 typedef struct {
     float hp_in,tight,hp[3],miller[3],low,mid,pres,bass,aa[2],dc,env,prev,bright,zero;
     uint32_t channel;   /* 0 clean, 1 crunch, 2 lead; 3 = not set yet */
+    float aa_os[12];    /* the AA mode's allpass lattice (2026-12-29): aa_os[0..5] up s1, aa_os[6..11] down s1 */
+    float aa_h[4];      /* the AA mode's ADAA1 clipper inputs (2026-12-29): [0..2] the cascaded preamp stages, [3] the power stage; inline (FrostSl100 80 -> 144 B, inside the 152 B union pin) */
 } FrostSl100;
 void frost_sl100_reset(FrostSl100 *s);
 float frost_sl100_sample(FrostSl100 *s,float x,const float *p);

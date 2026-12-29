@@ -27,6 +27,7 @@ typedef struct {
     float aa;             /* ADAA1 previous clipper input */
     float bump1,bump2;    /* head-bump TPT SVF integrators */
     float dcx,dcy;        /* DC blocker */
+    float aa_os[12];      /* the AA mode's allpass lattice (2026-12-29): aa_os[0..5] up s1, aa_os[6..11] down s1 */
 } FrostTapeSat;
 void frost_tapesat_reset(FrostTapeSat *s);
 float frost_tapesat_sample(FrostTapeSat *s,float x,const float *p);

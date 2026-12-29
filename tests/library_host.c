@@ -7,6 +7,7 @@
 #include "../firmware/protocol/route_large.c"
 #include "../firmware/protocol/preset_transfer.c"
 #include "../firmware/protocol/preset_read.c"
+#include "../engine/control_catalog.h"   /* frost_control_to_dsp: the pedal's human-knob -> DSP mapping (lib_set_human) */
 #include <string.h>
 #include "block_reference.h"
 #if defined(_WIN32)
@@ -136,6 +137,8 @@ API int lib_block_entry_matches(unsigned type,unsigned total,unsigned seed)
     if(blk_mod_type(type)){a.mod.ring=&blk_ma;b.mod.ring=&blk_mb;}
     else if(type==FROST_KLON){a.drive.osfir=(struct FrostHorseOsFir *)&blk_ma;b.drive.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* HORSE: the OSFIR oversampling state (OS 7..10) in the modulation workspace, via FrostDrive.osfir */
     d->reset(&a);d->reset(&b);
+    if(type==FROST_SD1||type==FROST_MT2||type==FROST_HM2||type==FROST_FZ2){a.drive2.osfir=(struct FrostHorseOsFir *)&blk_ma;b.drive2.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* drives2: the AA lattice (2026-12-29); the resets may memset the pointer, so wire it after */
+    else if(type==FROST_BASSDRV){a.bassdrv.osfir=(struct FrostHorseOsFir *)&blk_ma;b.bassdrv.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* BASSDRV: same (2026-12-29) */
     for(j=0;j<d->parameter_count;++j)p[j]=d->parameters[j].initial;
     while(i<total){
         r=r*1664525u+1013904223u;n=1u+(r>>26)%64u;if(n>total-i)n=total-i;
@@ -151,8 +154,11 @@ API int lib_block_entry_matches(unsigned type,unsigned total,unsigned seed)
         for(k=0;k<n;++k)if(memcmp(&ya[k],&yb[k],sizeof(float)))return (int)(i+k);
         i+=n;
     }
-    if(blk_mod_type(type)||type==FROST_KLON){if(memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;
-        if(blk_mod_type(type))b.mod.ring=a.mod.ring;else b.drive.osfir=a.drive.osfir;}   /* HORSE: the OSFIR workspace contents match; align b's pointer so the slot-state memcmp below passes */
+    if(blk_mod_type(type)||type==FROST_KLON||type==FROST_SD1||type==FROST_MT2||type==FROST_HM2||type==FROST_FZ2||type==FROST_BASSDRV){if(memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;
+        if(blk_mod_type(type))b.mod.ring=a.mod.ring;   /* the workspace contents match; align b's pointer so the slot-state memcmp below passes */
+        else if(type==FROST_SD1||type==FROST_MT2||type==FROST_HM2||type==FROST_FZ2)b.drive2.osfir=a.drive2.osfir;
+        else if(type==FROST_BASSDRV)b.bassdrv.osfir=a.bassdrv.osfir;
+        else b.drive.osfir=a.drive.osfir;}
     if(memcmp(&a,&b,sizeof a) && !frost_type_is_delay(type))return 2000000000;
     if(frost_type_is_delay(type) && memcmp(&blk_da,&blk_db,sizeof blk_da))return 2000000001;
     return -1;
@@ -195,6 +201,8 @@ API int lib_block_reference_matches(unsigned type,unsigned total,unsigned seed)
     memset(&a,0,sizeof a);memset(&b,0,sizeof b);memset(&blk_ma,0,sizeof blk_ma);memset(&blk_mb,0,sizeof blk_mb);
     if(blk_mod_type(type)){a.mod.ring=&blk_ma;b.mod.ring=&blk_mb;}
     d->reset(&a);d->reset(&b);
+    if(type==FROST_SD1||type==FROST_MT2||type==FROST_HM2||type==FROST_FZ2){a.drive2.osfir=(struct FrostHorseOsFir *)&blk_ma;b.drive2.osfir=(struct FrostHorseOsFir *)&blk_mb;}   /* drives2: the AA lattice (2026-12-29) */
+    else if(type==FROST_BASSDRV){a.bassdrv.osfir=(struct FrostHorseOsFir *)&blk_ma;b.bassdrv.osfir=(struct FrostHorseOsFir *)&blk_mb;}
     for(j=0;j<d->parameter_count;++j)p[j]=d->parameters[j].initial;
     p[FROST_PARAMETERS]=1.0f;
     while(i<total){
@@ -205,6 +213,7 @@ API int lib_block_reference_matches(unsigned type,unsigned total,unsigned seed)
             if(q->flags&FROST_PARAM_STEPPED)p[j]=(float)(int)(p[j]+0.5f);
             if(p[j]>q->maximum)p[j]=q->maximum;
             if(!strcmp(q->name,"INSTR") && type!=FROST_SD1 && type!=FROST_CALI_EQ && type!=FROST_DYNACOMP)p[j]=0.0f;   /* the older references are the GTR kernels from before INSTR (SD1's and CALI EQ's have it) */
+            if(!strcmp(q->name,"AA"))p[j]=0.0f;   /* the older references are the kernels from before AA (2026-12-29) */
         }
         if(((r>>11)&15u)==0)p[FROST_PARAMETERS]=p[FROST_PARAMETERS]>0.5f?0.0f:1.0f;
         for(k=0;k<n;++k)in[k]=(i+k)%4000u<3?0.9f:0.3f*(float)((int)((i+k)*7919u%2001u)-1000)/1000.0f;
@@ -213,7 +222,10 @@ API int lib_block_reference_matches(unsigned type,unsigned total,unsigned seed)
         for(k=0;k<n;++k)if(memcmp(&ya[k],&yb[k],sizeof(float)))return (int)(i+k);
         i+=n;
     }
-    if(blk_mod_type(type)){if(memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;b.mod.ring=a.mod.ring;}
+    if(blk_mod_type(type)||type==FROST_SD1||type==FROST_MT2||type==FROST_HM2||type==FROST_FZ2||type==FROST_BASSDRV){if(memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;
+        if(blk_mod_type(type))b.mod.ring=a.mod.ring;
+        else if(type==FROST_SD1||type==FROST_MT2||type==FROST_HM2||type==FROST_FZ2)b.drive2.osfir=a.drive2.osfir;
+        else if(type==FROST_BASSDRV)b.bassdrv.osfir=a.bassdrv.osfir;}
     if(memcmp(&a,&b,sizeof a))return 2000000000;
     return -1;
 }
@@ -247,6 +259,10 @@ API void lib_init(unsigned c)
 API int lib_configure(unsigned c,const unsigned *types,unsigned n){return frost_chain_configure(&fx[c].chain,types,n);}
 API int lib_route(unsigned c,const unsigned *types,const unsigned *order,unsigned pre){return frost_chain_request_route(&fx[c].chain,types,order,pre);}
 API int lib_set(unsigned c,unsigned slot,unsigned p,float v){return frost_chain_set(&fx[c].chain,slot,p,v);}
+/* A human knob value (the website's units), mapped exactly the way the pedal maps it:
+ * frost_control_to_dsp, then the same chain validation. Used by the spectrogram harness. */
+API int lib_set_human(unsigned c,unsigned slot,unsigned p,int knob)
+{unsigned type=fx[c].chain.slots[slot].type;return frost_chain_set(&fx[c].chain,slot,p,frost_control_to_dsp(type,p,knob));}
 API int lib_enable(unsigned c,unsigned slot,unsigned on){return frost_chain_enable(&fx[c].chain,slot,on);}
 API int lib_policy(unsigned c,unsigned slot,unsigned policy){return frost_chain_set_bypass_policy(&fx[c].chain,slot,policy);}
 API unsigned lib_type(unsigned c,unsigned slot){return fx[c].chain.slots[slot].type;}

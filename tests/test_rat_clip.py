@@ -37,10 +37,10 @@ class RatClipTests(unittest.TestCase):
     # ---------------- helpers ----------------
     def render(self,x,p,which='rc_sample',chunk=64):
         c=self.c;c.rc_reset()
-        a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();q=(ct.c_float*5)(*p)
+        a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();q=(ct.c_float*len(p))(*p)
         (c.rc_block(a,b,len(x),q,chunk) if which=='rc_block' else getattr(c,which)(a,b,len(x),q))
         return list(b)
-    def params(self,dist=50.,filt=50.,vol=50.,clip=STD):return [dist,filt,vol,clip,GTR]
+    def params(self,dist=50.,filt=50.,vol=50.,clip=STD,aa=0.):return [dist,filt,vol,clip,GTR,aa]   # AA (p[5], 2026-12-29): STOCK by default
     # ---------------- sound ----------------
     def test_std_is_bit_identical_to_the_kernel_before_clip(self):
         x=noise(6000)+sine(6000,220,.6)
@@ -84,7 +84,7 @@ class RatClipTests(unittest.TestCase):
     def test_clip_follows_the_old_controls_of_the_exported_model(self):
         # CLIP comes after the three original knobs; only the GTR / BASS switch (INSTR) is appended after it.
         e=json.loads((ROOT/'web/effects-48k.json').read_text())['effects'][str(RAT)]
-        self.assertEqual([p['name'] for p in e['params']],['DIST','FILTER','VOLUME','CLIP','INSTR'])
+        self.assertEqual([p['name'] for p in e['params']],['DIST','FILTER','VOLUME','CLIP','INSTR','AA'])   # +AA (2026-12-29)
         clip=e['params'][CLIP]
         self.assertEqual((clip['min'],clip['max'],clip['step'],clip['initial'],clip['labels']),(0,2,1,0,['STD','TURBO','DIRTY']))
     @classmethod

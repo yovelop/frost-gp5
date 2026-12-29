@@ -1,5 +1,6 @@
 #include "clipper.h"
 #include "../common/frost_dsp.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattice (hr_hiir_int / dec, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
@@ -16,13 +17,33 @@ void frost_clipper_reset(FrostClipper *s)
 #define CL_SIGN (-1.0f)
 #define CL_TRIM 1.0f
 static inline __attribute__((always_inline)) float cl_step(float xin,unsigned type,float a_hp,float knee,float drive,float bias,float a_tone,float makeup,float level,
-    float *hp,float *aa,float *aa2,float *tone,float *dcx,float *dcy)
+    float *hp,float *aa,float *aa2,float *tone,float *dcx,float *dcy,unsigned aam,float *aaos)
 {
     float u,c,d;
     *hp+=a_hp*(xin-*hp);u=knee*drive*(xin-*hp)+bias;
-    if(type==0u){if(u<0.0f)u*=0.6f;c=frost_soft_clip_aa(aa,u);}   /* the negative half 4.4 dB softer: even harmonics at any drive */
-    else if(type==1u)c=frost_hard_clip_aa(aa,u);
-    else c=frost_hard_clip_aa(aa2,2.5f*frost_hard_clip_aa(aa,u));
+    /* AA (p[5], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clip runs up the
+     * published s1 lattice at 96 kHz, ADAA1 on both substreams (even, then odd),
+     * back down. The lattice state is s->aa_os; the ADAA1 holders stay the stock
+     * clipper states aa / aa2, at the running rate. The tone and DC blocker stay
+     * at 48 kHz. */
+    if(aam){
+        float ye,yo;
+        hr_hiir_int(aaos,u,&ye,&yo);
+        if(type==0u){
+            if(ye<0.0f)ye*=0.6f;ye=frost_soft_clip_aa(aa,ye);   /* the negative half 4.4 dB softer: even harmonics at any drive */
+            if(yo<0.0f)yo*=0.6f;yo=frost_soft_clip_aa(aa,yo);
+        }else if(type==1u){
+            ye=frost_hard_clip_aa(aa,ye);yo=frost_hard_clip_aa(aa,yo);
+        }else{
+            ye=frost_hard_clip_aa(aa,ye);ye=frost_hard_clip_aa(aa2,2.5f*ye);
+            yo=frost_hard_clip_aa(aa,yo);yo=frost_hard_clip_aa(aa2,2.5f*yo);
+        }
+        c=hr_hiir_dec(aaos+6,ye,yo);
+    }else{
+        if(type==0u){if(u<0.0f)u*=0.6f;c=frost_soft_clip_aa(aa,u);}   /* the negative half 4.4 dB softer: even harmonics at any drive */
+        else if(type==1u)c=frost_hard_clip_aa(aa,u);
+        else c=frost_hard_clip_aa(aa2,2.5f*frost_hard_clip_aa(aa,u));
+    }
     *tone+=a_tone*(c-*tone);
     d=*tone-*dcx+0.997f**dcy;*dcx=*tone;*dcy=d;                  /* DC blocker (TANH's offset) */
     return makeup*d*level;
@@ -46,9 +67,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clipper) void frost_clipper_block(void *state
         a_tone=frost_onepole(frost_clampf(1500.0f*frost_exp2(p[1]*0.03f),1500.0f,12000.0f)),
         level=frost_level(p[2]);
     float hp=s->hp,aa[2]={s->aa[0],s->aa[1]},aa2[2]={s->aa2[0],s->aa2[1]},tone=s->tone,dcx=s->dcx,dcy=s->dcy;
+    unsigned aam=(unsigned)(p[5]+0.5f);if(aam>1u)aam=1u;   /* AA (p[5]): read here, a change takes effect on the next block */
     (void)p_start;
-    if((float)type!=s->type){aa[0]=aa[1]=aa2[0]=aa2[1]=0.0f;s->type=(float)type;}   /* another curve: no stale ADAA history */
-    FROST_BASS_LOOP(frost_bass_on(p[4]),&s->bass.lp,&s->bass.sub,&s->bass.aux,x,y,n,CL_XOVER,20.0f,CL_LPF,level,CL_SIGN,CL_TRIM,cl_step(h_,type,a_hp,knee,drive,bias,a_tone,makeup,level,&hp,aa,aa2,&tone,&dcx,&dcy));
+    if((float)type!=s->type){aa[0]=aa[1]=aa2[0]=aa2[1]=0.0f;s->type=(float)type;
+        {unsigned q;for(q=0;q<12;++q)s->aa_os[q]=0.0f;}   /* another curve: no stale ADAA history, and none in the AA lattice either (a loop, not memset: the overlay module keeps its branches inside itself) */}
+    FROST_BASS_LOOP(frost_bass_on(p[4]),&s->bass.lp,&s->bass.sub,&s->bass.aux,x,y,n,CL_XOVER,20.0f,CL_LPF,level,CL_SIGN,CL_TRIM,cl_step(h_,type,a_hp,knee,drive,bias,a_tone,makeup,level,&hp,aa,aa2,&tone,&dcx,&dcy,aam,s->aa_os));
     s->hp=cl_flush(hp);s->tone=cl_flush(tone);s->dcx=cl_flush(dcx);s->dcy=cl_flush(dcy);s->aa[0]=aa[0];s->aa[1]=aa[1];s->aa2[0]=aa2[0];s->aa2[1]=aa2[1];
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(clipper) float frost_clipper_sample(FrostClipper *s,float x,const float *p)

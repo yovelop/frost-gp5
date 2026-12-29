@@ -12,6 +12,7 @@ typedef struct {
     float tight;       /* second pre-clip high-pass, lead voices, base rate; was the stage count */
     uint32_t voice;
     float miller[3];   /* beta.10+: pre-clip low-pass per cascaded stage (lead voices) */
+    struct FrostHorseOsFir *osfir;   /* the AA mode's lattice + ADAA1 holders (2026-12-29, the clean voices): in_r[0..11] lattice, in_r[12]/[13] the ADAA1 clipper inputs; set by frost_instance_init_workspace (the modulation workspace); frost_amphead_reset memsets the struct, so the pointer is assigned after it */
 } FrostAmpHead;
 void frost_amphead_reset(FrostAmpHead *s,unsigned voice);
 float frost_amphead_sample(FrostAmpHead *s,float x,const float *p);

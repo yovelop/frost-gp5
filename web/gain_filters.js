@@ -41,8 +41,9 @@ const whole = new WeakMap();   // the entry without its trailing settings -> the
 export function fitSwitch(catalog, type, count) {
   const now = catalog?.effects[type];
   if (!now || !count) return false;
-  const e = whole.get(now) || now, allowed = [...(SWITCHED[type] || [])];
-  if (e.params[e.params.length - 1]?.name === 'INSTR') allowed.push(e.params.length - 1);
+  const e = whole.get(now) || now, allowed = [...(SWITCHED[type] || [])], last = e.params.length - 1;
+  if (e.params[last]?.name === 'INSTR') allowed.push(last);
+  else if (e.params[last]?.name === 'AA') { allowed.push(last); if (e.params[last - 1]?.name === 'INSTR') allowed.push(last - 1); }   /* AA trails (2026-12-29): the counts with and without the trailing AA (and INSTR) */
   if (count !== e.params.length && !allowed.includes(count)) return false;
   if (count === now.params.length) return false;
   if (count === e.params.length) { catalog.effects[type] = e; return true; }

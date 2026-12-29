@@ -1,6 +1,7 @@
 #include "drives2.h"
 #include "../common/frost_dsp.h"
 #include "../common/frost_bass.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattice (hr_hiir_int / dec, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* Topologies follow public circuit descriptions of the inspiring pedals; the
@@ -49,15 +50,33 @@ static inline __attribute__((always_inline)) float d2_db_cached(float *last,floa
 /* 2026-12-19: block entry. The knob terms (gain, the bandwidth pole with its two divisions, tone
  * blend, level) are worked out once a block, then sd1_core runs per sample with them in locals:
  * the same expressions on the same values, so bit-identical to sd1_step per sample
- * (tests/block_reference.h ref_sd1_sample). The sample entry is a one-sample block. */
-static inline __attribute__((always_inline)) float sd1_core(FrostDrive2 *s,float x,float g,float a_bw,float tb,float lv)
+ * (tests/block_reference.h ref_sd1_sample). The sample entry is a one-sample block.
+ * AA (p[4], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clip section (asymmetric
+ * scale -> ADAA1 soft clip -> dry blend) runs up the published s1 lattice at 96 kHz,
+ * ADAA1 on both substreams (even, then odd), back down; the dry blend joins at 48 kHz
+ * after the decimator (linear, so it passes through unchanged). The lattice state is
+ * the modulation workspace (s->osfir->in_r[0..11]); the ADAA1 holder stays the stock
+ * clipper state z[2], at the running rate. */
+static inline __attribute__((always_inline)) float sd1_core(FrostDrive2 *s,float x,float g,float a_bw,float tb,float lv,unsigned aa)
 {
     float v,y,lp,out;
     v=frost_hp(&s->z[0],x,frost_onepole(720.0f))*g;
     v=frost_lp(&s->z[1],v,a_bw);
-    y=v>=0.0f?v*(1.0f/0.45f):v*(1.0f/0.9f);
-    y=frost_soft_clip_aa(&s->z[2],y);
-    y=x+(y>=0.0f?0.45f:0.9f)*y;
+    if(aa){
+        float ye,yo;
+        hr_hiir_int(s->osfir->in_r,v,&ye,&yo);
+        ye=(ye>=0.0f?ye*(1.0f/0.45f):ye*(1.0f/0.9f));
+        ye=frost_soft_clip_aa(&s->z[2],ye);
+        ye=x+(ye>=0.0f?0.45f:0.9f)*ye;
+        yo=(yo>=0.0f?yo*(1.0f/0.45f):yo*(1.0f/0.9f));
+        yo=frost_soft_clip_aa(&s->z[2],yo);
+        yo=x+(yo>=0.0f?0.45f:0.9f)*yo;
+        y=hr_hiir_dec(s->osfir->in_r+6,ye,yo);   /* the decimated, already dry-blended substreams are the clip section's output */
+    }else{
+        y=v>=0.0f?v*(1.0f/0.45f):v*(1.0f/0.9f);
+        y=frost_soft_clip_aa(&s->z[2],y);
+        y=x+(y>=0.0f?0.45f:0.9f)*y;
+    }
     lp=frost_lp(&s->z[4],y,frost_onepole(1000.0f));
     out=lp+tb*(y-lp);
     out=frost_lp(&s->z[5],out,frost_onepole(8000.0f));
@@ -71,7 +90,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sd1) void frost_sd1_block(void *state,const f
     float fc=1.0f/(2.0f*FROST_PI*(10e3f+rd)*51e-12f),a_bw;(void)p_start;
     if(fc>16000.0f)fc=16000.0f;
     a_bw=frost_onepole(fc);
-    {FROST_BASS_LOOP(frost_bass_on(p[3]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,SD1_XOVER,20.0f,0.0f,lv,SD1_SIGN,SD1_TRIM,sd1_core(s,h_,g,a_bw,tb,lv));}
+    unsigned aa=(unsigned)(p[4]+0.5f);if(aa>1u)aa=1u;   /* AA (p[4]): read here, a change takes effect on the next block */
+    {FROST_BASS_LOOP(frost_bass_on(p[3]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,SD1_XOVER,20.0f,0.0f,lv,SD1_SIGN,SD1_TRIM,sd1_core(s,h_,g,a_bw,tb,lv,aa));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(sd1) float frost_sd1_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_sd1_block(s,&x,&y,1u,p,0);return y;}
@@ -85,15 +105,34 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sd1) float frost_sd1_sample(FrostDrive2 *s,fl
 static inline __attribute__((always_inline)) float d2_tan_small(float a){float a2=a*a;return a*(1.0f+a2*(0.33333333f+a2*0.13333333f));}
 /* 9-slot work: knob caches once per block, then the signal path per sample with the
  * derived values in locals (bit-identical to per-sample calls). The per-sample entry is
- * a one-sample block. */
-static inline __attribute__((always_inline)) float mt2_step(FrostDrive2 *s,float x,float g,float gl,float gm,float gh,float k1,float k2,float lv)
+ * a one-sample block.
+ * AA (p[7], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clip section (light soft
+ * clip -> 6 kHz low-pass -> hard clip on DIST) runs up the published s1 lattice at
+ * 96 kHz, ADAA1 on both substreams (even, then odd), back down; the low-pass
+ * between the clips runs at the OS rate too (a96 = a48/(2-a48), folded at compile
+ * time). The two fixed high cuts after the clips stay at 48 kHz. The lattice state
+ * is the modulation workspace (s->osfir->in_r[0..11]); the ADAA1 holders stay the
+ * stock clipper states z[2] / z[4], at the running rate. */
+static inline __attribute__((always_inline)) float mt2_step(FrostDrive2 *s,float x,float g,float gl,float gm,float gh,float k1,float k2,float lv,unsigned aa)
 {
         float h,v;
         h=frost_hp(&s->z[0],x,frost_onepole(80.0f));
         v=h+2.0f*frost_hp(&s->z[1],h,frost_onepole(700.0f));
-        v=1.5f*frost_soft_clip_aa(&s->z[2],v*(2.5f/1.5f));
-        v=frost_lp(&s->z[3],v,frost_onepole(6000.0f));
-        v=0.6f*frost_hard_clip_aa(&s->z[4],v*g*(1.0f/0.6f));
+        if(aa){
+            float a6k=frost_onepole(6000.0f),a6k96=a6k/(2.0f-a6k),ye,yo;
+            hr_hiir_int(s->osfir->in_r,v,&ye,&yo);
+            ye=1.5f*frost_soft_clip_aa(&s->z[2],ye*(2.5f/1.5f));
+            ye=frost_lp(&s->z[3],ye,a6k96);
+            ye=0.6f*frost_hard_clip_aa(&s->z[4],ye*g*(1.0f/0.6f));
+            yo=1.5f*frost_soft_clip_aa(&s->z[2],yo*(2.5f/1.5f));
+            yo=frost_lp(&s->z[3],yo,a6k96);
+            yo=0.6f*frost_hard_clip_aa(&s->z[4],yo*g*(1.0f/0.6f));
+            v=hr_hiir_dec(s->osfir->in_r+6,ye,yo);
+        }else{
+            v=1.5f*frost_soft_clip_aa(&s->z[2],v*(2.5f/1.5f));
+            v=frost_lp(&s->z[3],v,frost_onepole(6000.0f));
+            v=0.6f*frost_hard_clip_aa(&s->z[4],v*g*(1.0f/0.6f));
+        }
         v=frost_lp(&s->z[6],v,frost_onepole(5500.0f));
         v=frost_lp(&s->z[7],v,frost_onepole(9000.0f));
         v+=(gl-1.0f)*frost_lp(&s->z[8],v,frost_onepole(120.0f));
@@ -110,7 +149,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(mt2) void frost_mt2_block(void *state,const f
         s->z[24]=p[3];s->z[25]=-frost_sin01(p[3]*(1.0f/FROST_FS)+0.25f);s->z[26]=(1.0f-tb)/(1.0f+tb);}
     g=s->z[17];gl=d2_db_cached(&s->z[18],p[1],p[1]);gm=d2_db_cached(&s->z[20],p[2],p[2]);gh=d2_db_cached(&s->z[22],p[4],p[4]);
     k1=s->z[25];k2=s->z[26];lv=frost_level(p[5]);
-    {FROST_BASS_LOOP(frost_bass_on(p[6]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,MT2_XOVER,20.0f,MT2_LPF,lv,MT2_SIGN,MT2_TRIM,mt2_step(s,h_,g,gl,gm,gh,k1,k2,lv));}
+    unsigned aa=(unsigned)(p[7]+0.5f);if(aa>1u)aa=1u;   /* AA (p[7]): read here, a change takes effect on the next block */
+    {FROST_BASS_LOOP(frost_bass_on(p[6]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,MT2_XOVER,20.0f,MT2_LPF,lv,MT2_SIGN,MT2_TRIM,mt2_step(s,h_,g,gl,gm,gh,k1,k2,lv,aa));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(mt2) float frost_mt2_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_mt2_block(s,&x,&y,1u,p,0);return y;}
@@ -120,14 +160,33 @@ FROST_HOT FROST_NOINLINE FROST_OVL(mt2) float frost_mt2_sample(FrostDrive2 *s,fl
  * drives a resonant peak near 100 Hz, HIGH two peaks near 1 kHz and 2.2 kHz.
  * Each knob is +/-15 dB with 50 flat; both at 100 is the famous saw-like
  * Swedish tone. State: 0..5 signal path, 6/7 low, 8/9 and 10/11 high peaks,
- * 12 out hp, 13 final high cut, 16.. caches (22: boost compensation). */
-static inline __attribute__((always_inline)) float hm2_step(FrostDrive2 *s,float x,float g,float kl,float kh,float ob,float lv)
+ * 12 out hp, 13 final high cut, 16.. caches (22: boost compensation).
+ * AA (p[5], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clip section (soft
+ * clip -> 7 kHz low-pass -> hard clip) runs up the published s1 lattice at
+ * 96 kHz, ADAA1 on both substreams (even, then odd), back down; the low-pass
+ * between the clips runs at the OS rate too (a96 = a48/(2-a48), folded at
+ * compile time). The color mix stays at 48 kHz. The lattice state is the
+ * modulation workspace (s->osfir->in_r[0..11]); the ADAA1 holders stay the
+ * stock clipper states z[1] / z[3], at the running rate. */
+static inline __attribute__((always_inline)) float hm2_step(FrostDrive2 *s,float x,float g,float kl,float kh,float ob,float lv,unsigned aa)
 {
         float v;
         v=3.0f*frost_hp(&s->z[0],x,frost_onepole(50.0f));
-        v=2.0f*frost_soft_clip_aa(&s->z[1],0.5f*v);
-        v=frost_lp(&s->z[2],v,frost_onepole(7000.0f));
-        v=0.5f*frost_hard_clip_aa(&s->z[3],v*g*2.0f);
+        if(aa){
+            float a7k=frost_onepole(7000.0f),a7k96=a7k/(2.0f-a7k),ye,yo;
+            hr_hiir_int(s->osfir->in_r,v,&ye,&yo);
+            ye=2.0f*frost_soft_clip_aa(&s->z[1],0.5f*ye);
+            ye=frost_lp(&s->z[2],ye,a7k96);
+            ye=0.5f*frost_hard_clip_aa(&s->z[3],ye*g*2.0f);
+            yo=2.0f*frost_soft_clip_aa(&s->z[1],0.5f*yo);
+            yo=frost_lp(&s->z[2],yo,a7k96);
+            yo=0.5f*frost_hard_clip_aa(&s->z[3],yo*g*2.0f);
+            v=hr_hiir_dec(s->osfir->in_r+6,ye,yo);
+        }else{
+            v=2.0f*frost_soft_clip_aa(&s->z[1],0.5f*v);
+            v=frost_lp(&s->z[2],v,frost_onepole(7000.0f));
+            v=0.5f*frost_hard_clip_aa(&s->z[3],v*g*2.0f);
+        }
         v=frost_lp(&s->z[5],v,frost_onepole(6500.0f));
         v=d2_peak(&s->z[6],v,-0.999914328f,0.986879553f,kl);    /* 100 Hz, 1.4 oct */
         v=d2_peak(&s->z[8],v,-0.991444861f,0.920272465f,kh);    /* 1 kHz, 0.9 oct */
@@ -146,7 +205,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hm2) void frost_hm2_block(void *state,const f
          * so 100/100 stays loud but inside the output rail. */
         s->z[22]=frost_db_to_gain(-0.5f*(dh>0.0f?dh:0.0f)-0.25f*(dl>0.0f?dl:0.0f));}
     g=s->z[17];kl=s->z[19];kh=s->z[21];ob=0.55f*s->z[22];lv=frost_level(p[3]);
-    {FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,HM2_XOVER,20.0f,HM2_LPF,lv,HM2_SIGN,HM2_TRIM,hm2_step(s,h_,g,kl,kh,ob,lv));}
+    unsigned aa=(unsigned)(p[5]+0.5f);if(aa>1u)aa=1u;   /* AA (p[5]): read here, a change takes effect on the next block */
+    {FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,HM2_XOVER,20.0f,HM2_LPF,lv,HM2_SIGN,HM2_TRIM,hm2_step(s,h_,g,kl,kh,ob,lv,aa));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(hm2) float frost_hm2_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_hm2_block(s,&x,&y,1u,p,0);return y;}
@@ -156,17 +216,47 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hm2) float frost_hm2_sample(FrostDrive2 *s,fl
  * even harmonics; very soft second stage). II: more gain and a fixed mid
  * scoop near 700 Hz (about -10 dB) for a heavier, modern fuzz. BASS
  * (~120 Hz) and TREBLE (~2.5 kHz) shelves are +/-12 dB, 50 flat. State: 0..3
- * signal path, 4/5 scoop, 6/7 shelves, 8 out hp, 16.. caches. */
-static inline __attribute__((always_inline)) float fz2_step(FrostDrive2 *s,float x,unsigned mode,float g,float gb,float gt,float lv,float mf)
+ * signal path, 4/5 scoop, 6/7 shelves, 8 out hp, 16.. caches.
+ * AA (p[6], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clip section runs up
+ * the published s1 lattice at 96 kHz, ADAA1 on both substreams (even, then
+ * odd), back down: MODE 0 wraps the single soft clip; MODES 1/2 wrap the
+ * biased soft clip -> germanium clip -> 5 kHz low-pass (the low-pass runs at
+ * the OS rate too, a96 = a48/(2-a48), folded at compile time; the scoop peak
+ * stays at 48 kHz after the decimator). The lattice state is the modulation
+ * workspace (s->osfir->in_r[0..11]); the ADAA1 holders stay the stock clipper
+ * states z[1] / z[2], at the running rate. */
+static inline __attribute__((always_inline)) float fz2_step(FrostDrive2 *s,float x,unsigned mode,float g,float gb,float gt,float lv,float mf,unsigned aa)
 {
         float h,v;
         h=frost_hp(&s->z[0],x,frost_onepole(40.0f));
-        if(mode==0u)v=1.5f*frost_soft_clip_aa(&s->z[1],h*g*(1.0f/1.5f));
-        else{
-            v=h*g;v=frost_soft_clip_aa(&s->z[1],v>=0.0f?v:v*(1.0f/0.6f));   /* biased stage: lower knee one way */
-            if(v<0.0f)v*=0.6f;
-            v=0.7f*frost_germanium_clip_aa(&s->z[2],v*(4.0f/0.7f));
-            v=frost_lp(&s->z[3],v,frost_onepole(5000.0f));
+        if(mode==0u){
+            if(aa){
+                float ye,yo;
+                hr_hiir_int(s->osfir->in_r,h*g*(1.0f/1.5f),&ye,&yo);
+                ye=1.5f*frost_soft_clip_aa(&s->z[1],ye);
+                yo=1.5f*frost_soft_clip_aa(&s->z[1],yo);
+                v=hr_hiir_dec(s->osfir->in_r+6,ye,yo);
+            }else v=1.5f*frost_soft_clip_aa(&s->z[1],h*g*(1.0f/1.5f));
+        }else{
+            v=h*g;
+            if(aa){
+                float a5k=frost_onepole(5000.0f),a5k96=a5k/(2.0f-a5k),ye,yo;
+                hr_hiir_int(s->osfir->in_r,v,&ye,&yo);
+                ye=frost_soft_clip_aa(&s->z[1],ye>=0.0f?ye:ye*(1.0f/0.6f));   /* biased stage: lower knee one way */
+                if(ye<0.0f)ye*=0.6f;
+                ye=0.7f*frost_germanium_clip_aa(&s->z[2],ye*(4.0f/0.7f));
+                ye=frost_lp(&s->z[3],ye,a5k96);
+                yo=frost_soft_clip_aa(&s->z[1],yo>=0.0f?yo:yo*(1.0f/0.6f));
+                if(yo<0.0f)yo*=0.6f;
+                yo=0.7f*frost_germanium_clip_aa(&s->z[2],yo*(4.0f/0.7f));
+                yo=frost_lp(&s->z[3],yo,a5k96);
+                v=hr_hiir_dec(s->osfir->in_r+6,ye,yo);
+            }else{
+                v=frost_soft_clip_aa(&s->z[1],v>=0.0f?v:v*(1.0f/0.6f));   /* biased stage: lower knee one way */
+                if(v<0.0f)v*=0.6f;
+                v=0.7f*frost_germanium_clip_aa(&s->z[2],v*(4.0f/0.7f));
+                v=frost_lp(&s->z[3],v,frost_onepole(5000.0f));
+            }
             if(mode==2u)v=1.6f*d2_peak(&s->z[4],v,-0.995804928f,0.898423723f,0.31622777f);   /* 700 Hz, 1.6 oct */
         }
         v+=(gb-1.0f)*frost_lp(&s->z[6],v,frost_onepole(120.0f));
@@ -181,7 +271,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fz2) void frost_fz2_block(void *state,const f
         s->z[17]=mode==0u?frost_taper_log(p[0],1.0f,3.32192809f):frost_taper_log(p[0],mode==1u?8.0f:16.0f,5.32192809f);}
     g=s->z[17];gb=d2_db_cached(&s->z[18],p[1],0.24f*(p[1]-50.0f));gt=d2_db_cached(&s->z[20],p[2],0.24f*(p[2]-50.0f));
     lv=frost_level(p[3]);mf=mode==0u?1.0f:0.9f;
-    {FROST_BASS_LOOP(frost_bass_on(p[5]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,FZ2_XOVER,20.0f,FZ2_LPF,lv,FZ2_SIGN,FZ2_TRIM,fz2_step(s,h_,mode,g,gb,gt,lv,mf));}
+    unsigned aa=(unsigned)(p[6]+0.5f);if(aa>1u)aa=1u;   /* AA (p[6]): read here, a change takes effect on the next block */
+    {FROST_BASS_LOOP(frost_bass_on(p[5]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,FZ2_XOVER,20.0f,FZ2_LPF,lv,FZ2_SIGN,FZ2_TRIM,fz2_step(s,h_,mode,g,gb,gt,lv,mf,aa));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(fz2) float frost_fz2_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_fz2_block(s,&x,&y,1u,p,0);return y;}

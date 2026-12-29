@@ -123,6 +123,9 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
     case FROST_IR:return FROST_WORKSPACE_IR;
     case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_PITCHDLY:case FROST_HAVOC:case FROST_GRAIN:case FROST_PAD:return FROST_WORKSPACE_DELAY;
     case FROST_KLON:   /* HORSE: the OSFIR oversampling state (OS 7..10) lives in the modulation workspace (FrostDrive.osfir) */
+    case FROST_SD1:case FROST_MT2:case FROST_HM2:case FROST_FZ2:   /* drives2: the AA mode's allpass lattice (FrostDrive2.osfir, 2026-12-29) */
+    case FROST_BASSDRV:   /* the AA mode's lattice (FrostBassdrv.osfir, 2026-12-29) */
+    case FROST_DELUXE:case FROST_TWIN:case FROST_AC30:case FROST_JC120:   /* the clean amp heads: the AA mode's lattice (FrostAmpHead.osfir, 2026-12-29); the lead heads (JCM800/RECTIFIER/5150) stay without it */
     case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_DROP:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:
     case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:
         return FROST_WORKSPACE_MODULATION;
@@ -362,6 +365,12 @@ typedef struct {
 #define FROST_PARAM_OD_DRIVE(X) X("DRIVE","DRIVE","X",1000,20000,250,4000,1000,1.0f,20.0f,4.0f)
 #define FROST_PARAM_OD_TONE(X) X("TONE","TONE","",0,1000,25,500,1000,0.0f,1.0f,0.5f)
 #define FROST_PARAM_OD_LEVEL(X) X("LEVEL","LEVEL","X",0,2000,25,500,1000,0.0f,2.0f,0.5f)
+/* AA (2026-12-29): the allpass dirt modes on every overdrive / distortion pedal
+ * (effects/common/horse_os_fir.h). 0 = STOCK (the original 48k path, the default:
+ * old presets keep their sound), 1 = allpass_2x_AA, 2 = allpass_4x_AA (DRIVE's DSP
+ * share is under 6.5 %, so it gets the dearer 4x too). Stepped like the library
+ * switches (FROST_SWITCH); appended last, so stored presets keep their meaning. */
+#define FROST_PARAM_OD_AA(X) X("AA","AA","",0,2,1,0,1,0.0f,2.0f,0.0f)
 #define FROST_PARAM_DELAY_TIME(X) X("TIME","TIME","MS",1,459,5,250,1,1.0f,459.0f,250.0f)
 #define FROST_PARAM_DELAY_FEEDBACK(X) X("FEEDBACK","FEEDBACK","",0,950,25,350,1000,0.0f,0.95f,0.35f)
 #define FROST_PARAM_DELAY_MIX(X) X("MIX","MIX","",0,1000,25,300,1000,0.0f,1.0f,0.3f)
@@ -391,7 +400,7 @@ typedef struct {
 #define FROST_GATE_PARAMETERS(X) FROST_PARAM_GATE(X)
 #define FROST_EQ_PARAMETERS(X) FROST_PARAM_EQ_LOW(X),FROST_PARAM_EQ_MID(X),FROST_PARAM_EQ_HIGH(X)
 #define FROST_IR_PARAMETERS(X) FROST_PARAM_IR_LEVEL(X),FROST_PARAM_IR_LOW_CUT(X),FROST_PARAM_IR_HIGH_CUT(X)
-#define FROST_OVERDRIVE_PARAMETERS(X) FROST_PARAM_OD_DRIVE(X),FROST_PARAM_OD_TONE(X),FROST_PARAM_OD_LEVEL(X)
+#define FROST_OVERDRIVE_PARAMETERS(X) FROST_PARAM_OD_DRIVE(X),FROST_PARAM_OD_TONE(X),FROST_PARAM_OD_LEVEL(X),FROST_PARAM_OD_AA(X)
 #define FROST_DELAY_PARAMETERS(X) FROST_PARAM_DELAY_TIME(X),FROST_PARAM_DELAY_FEEDBACK(X),FROST_PARAM_DELAY_MIX(X)
 #define FROST_CHORUS_PARAMETERS(X) FROST_PARAM_CHORUS_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_CHORUS_MIX(X),FROST_PARAM_CHORUS_INSTR(X)
 #define FROST_FLANGER_PARAMETERS(X) FROST_PARAM_FLANGER_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_FLANGER_REGEN(X)
@@ -423,7 +432,7 @@ static const char *const frost_labels_reverb_quality[]={"STD","HQ"};
 #define FROST_GATE_PARAMETER_COUNT 1u
 #define FROST_EQ_PARAMETER_COUNT 3u
 #define FROST_IR_PARAMETER_COUNT 3u
-#define FROST_OVERDRIVE_PARAMETER_COUNT 3u
+#define FROST_OVERDRIVE_PARAMETER_COUNT 4u
 #define FROST_DELAY_PARAMETER_COUNT 3u
 #define FROST_CHORUS_PARAMETER_COUNT 4u
 #define FROST_FLANGER_PARAMETER_COUNT 3u

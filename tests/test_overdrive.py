@@ -66,16 +66,18 @@ class OverdriveTests(unittest.TestCase):
     def test_registry_defaults_metadata_and_rejected_targets(self):
         c=self.lib
         self.assertEqual([c.fx_type(0,i) for i in range(L.N)],list(L.slots(0,1,2,3)))
-        self.assertEqual(c.fx_state_bytes(4),12);self.assertEqual(c.fx_workspace_bytes(4),0)
-        self.assertEqual(c.fx_instance_bytes(),264);self.assertEqual(c.fx_bytes(),{6:2216,9:3176}[L.N])   # one cabinet of 8 samples   # SHIMMER (denser tail, 2026-12-12): +16 B a slot; ten parameters (PR 39): +16 B an instance, +24 B a slot; # includes recall-token field and native pointer alignment
+        self.assertEqual(c.fx_state_bytes(4),116);self.assertEqual(c.fx_workspace_bytes(4),0)   # FrostOverdrive +aa[24]+hz[2] (AA, 2026-12-29)
+        self.assertEqual(c.fx_instance_bytes(),264);self.assertEqual(c.fx_bytes(),{6:2216,9:3176}[L.N])   # one cabinet of 8 samples   # SHIMMER (denser tail, 2026-12-12): +16 B a slot; ten parameters (PR 39): +16 B an instance, +24 B a slot; # includes recall-token field and native pointer alignment; AA (2026-12-29): the slot union is unchanged (SHIMMER still sets the size)
         self.configure(0,[4]);self.assertEqual(c.fx_enabled(0,0),0)
         for p,initial in enumerate((4.,.5,.5)):
             self.assertEqual(c.fx_target(0,0,p),initial)
             bounds=((1.,20.,4.),(0.,1.,.5),(0.,2.,.5))[p]
             for f in range(3):self.assertEqual(c.od_bound(p,f),ct.c_float(bounds[f]).value)
             self.assertEqual((c.od_meta(p,0),c.od_meta(p,1),c.od_meta(p,3)),(0,100,1))
-        for p,v in ((0,.9),(0,20.1),(1,-.01),(1,1.01),(2,2.01),(2,float('nan')),(3,1.)):
+        for p,v in ((0,.9),(0,20.1),(1,-.01),(1,1.01),(2,2.01),(2,float('nan')),(3,2.01),(3,float('nan'))):
             self.assertEqual(c.fx_set(0,0,p,v),0)
+        self.assertEqual(c.fx_target(0,0,3),0.)   # AA (2026-12-29): appended last, STOCK by default
+        for v in (0.,1.,2.):self.assertEqual(c.fx_set(0,0,3,v),1,(v))   # AA accepts STOCK/2x_AA/4x_AA
     def test_native_rate_high_frequency_alias_is_explicit(self):
         # Third harmonic of bin1300 folds to196 at this native sample rate.
         # This characterizes a known limitation, not an anti-alias quality gate.

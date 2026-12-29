@@ -19,6 +19,7 @@ typedef struct {
     float tone;           /* TONE low-pass state */
     float dcx,dcy;        /* DC blocker */
     float type;           /* the last TYPE, to reset the clipper memories on a change */
+    float aa_os[12];      /* the AA mode's allpass lattice (2026-12-29) */
     FrostBassSplit bass;   /* INSTR = BASS: effects/common/frost_bass.h */
 } FrostClipper;
 void frost_clipper_reset(FrostClipper *s);

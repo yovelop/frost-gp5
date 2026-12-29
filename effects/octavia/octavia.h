@@ -18,6 +18,8 @@ typedef struct {
     float c1;          /* the last clipper output (decimation) */
     float tone;        /* TONE low-pass */
     float dcx,dcy;     /* output DC blocker (the uneven clipper) */
+    float aa_os[12];   /* the AA mode's allpass lattice (2026-12-29): shared sequentially across the two commutator clip steps -- their arguments become consecutive samples of a 96 kHz stream */
+    float hz[2];       /* the ADAA1 hard clipper's previous input and its cached F (AA mode) */
     FrostBassSplit bass;   /* INSTR = BASS: effects/common/frost_bass.h */
 } FrostOctavia;
 void frost_octavia_reset(FrostOctavia *s);

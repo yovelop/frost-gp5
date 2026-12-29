@@ -65,15 +65,24 @@ static const char *const frost_labels_instr[]={"GTR","BASS"};
 #define FROST_RATE(X,label,lo,hi,initial) X(label,"HZ",lo,hi,5,initial,100,0u,0)
 #define FROST_BAND(X,label) X(label,"DB",-150,150,5,0,10,0u,0)
 
-#define FROST_LIB_TS(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODEL",1,0,frost_labels_ts),FROST_INSTR(X)
-#define FROST_LIB_BD2(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
+#define FROST_LIB_TS(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODEL",1,0,frost_labels_ts),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_BD2(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_KLON(X) FROST_KNOB(X,"GAIN",30),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X),FROST_SWITCH(X,"OS",10,0,frost_labels_horse)
 static const char *const frost_labels_horse[]={"STOCK","x2f","pw4","AA2","AA4","A22","A3f","2XF16","2XF96","1.5XF32","1.5XF64"};   /* HORSE: STOCK = the original 48k path; x2f/pw4 = KLONOS's folded FIR modes (2026-12-28, centaur_fir8_pair); 3..6 = AA2/AA4/A22/A3f; 7..10 = OSFIR polyphase-FIR oversampling (horse_os_fir.h): 2X_16 / 2X_96 (96 kHz, 16/96t), 15X_32 / 15X_64 (72 kHz, 32/64t), ADAA1 clippers. The old 2X/3X slots carry x2f/pw4. The halfband modes (HB/HB4X/HB+AA), AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool; their OS numbers shifted down. */
-#define FROST_LIB_BLUESBREAKER(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_bb),FROST_INSTR(X)
-#define FROST_LIB_OCD(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"PEAK",1,1,frost_labels_ocd),FROST_INSTR(X)
-#define FROST_LIB_DS1(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
-#define FROST_LIB_RAT(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"FILTER",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"CLIP",2,0,frost_labels_rat),FROST_INSTR(X)
-#define FROST_LIB_DISTPLUS(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X)
+/* AA (2026-12-29): the allpass dirt modes on every overdrive / distortion pedal
+ * (effects/common/horse_os_fir.h frost_aa2x / frost_aa4x). STOCK = the pedal's
+ * original 48k path (the default: old presets keep their sound); 2x_AA =
+ * allpass_2x_AA (the published s1 lattice 48->96->48, ADAA1 clippers on both
+ * substreams); 4x_AA = allpass_4x_AA (the published s2 cascade 48->192->48, ADAA1
+ * clippers on all four 192 kHz substreams) -- only on the effects whose DSP share
+ * is under 6.5 % (DRIVE, RANGER, CRUSH: there is room for the dearer 4x). */
+static const char *const frost_labels_aa[]={"STOCK","2x_AA"};
+static const char *const frost_labels_aa4[]={"STOCK","2x_AA","4x_AA"};
+#define FROST_LIB_BLUESBREAKER(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_bb),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_OCD(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"PEAK",1,1,frost_labels_ocd),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_DS1(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_RAT(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"FILTER",50),FROST_KNOB(X,"VOLUME",50),FROST_SWITCH(X,"CLIP",2,0,frost_labels_rat),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_DISTPLUS(X) FROST_KNOB(X,"DIST",50),FROST_KNOB(X,"OUTPUT",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 /* The longest TIME of the delays that fill their memory: the same words hold less at 48 kHz. */
 #define FROST_MS_MAX(a,b) b
 #define FROST_LIB_DD3(X) FROST_KNOB(X,"E.LEVEL",50),FROST_KNOB(X,"F.BACK",30),X("TIME","MS",13,800,5,320,1,0u,0), \
@@ -97,9 +106,9 @@ static const char *const frost_labels_horse[]={"STOCK","x2f","pw4","AA2","AA4","
 /* 32l: effects/extras */
 #define FROST_LIB_ROTARY(X) FROST_SWITCH(X,"SPEED",1,0,frost_labels_rotary),FROST_KNOB(X,"DEPTH",70),FROST_KNOB(X,"BALANCE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
 #define FROST_LIB_RINGMOD(X) X("FREQ","HZ",20,2000,10,440,1,0u,0),FROST_KNOB(X,"MIX",50)
-#define FROST_LIB_CRUSHER(X) X("BITS","",2,16,1,8,1,0u,0),X("RATE","KHZ",10,441,1,110,10,0u,0),FROST_KNOB(X,"MIX",100)
+#define FROST_LIB_CRUSHER(X) X("BITS","",2,16,1,8,1,0u,0),X("RATE","KHZ",10,441,1,110,10,0u,0),FROST_KNOB(X,"MIX",100),FROST_SWITCH(X,"AA",2,0,frost_labels_aa4)
 #define FROST_LIB_HARMTREM(X) FROST_RATE(X,"RATE",30,1200,500),FROST_KNOB(X,"DEPTH",60),FROST_KNOB(X,"LEVEL",50)
-#define FROST_LIB_MUFF(X) FROST_KNOB(X,"SUSTAIN",60),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_INSTR(X)
+#define FROST_LIB_MUFF(X) FROST_KNOB(X,"SUSTAIN",60),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"VOLUME",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_BOOST(X) X("GAIN","DB",0,200,5,60,10,0u,0),FROST_SWITCH(X,"BRIGHT",1,0,frost_labels_onoff)
 /* beta.14: CALI 5-BAND EQ, +/-12 dB in 0.5 dB steps */
 #define FROST_BAND12(X,label) X(label,"DB",-120,120,5,0,10,0u,0)
@@ -112,16 +121,19 @@ static const char *const frost_labels_horse[]={"STOCK","x2f","pw4","AA2","AA4","
 /* beta.14: SL-100 three-channel lead head; BRIGHT is part of MODE (CLEAN and
  * CRUNCH only), DEPTH is voiced per channel (8-control limit). */
 static const char *const frost_labels_sl100[]={"CLEAN","CLEAN BRT","CRUNCH","CRUNCH BRT","LEAD"};
+/* AA (2026-12-29): SL-100 carries the allpass_2x_AA mode (appended last, p[8], initial STOCK); the
+ * lattice lives inline in its state (FrostSl100.aa_os, 2026-12-29). */
 #define FROST_LIB_SL100(X) FROST_SWITCH(X,"MODE",4,4,frost_labels_sl100),FROST_KNOB(X,"GAIN",55),FROST_KNOB(X,"BASS",45), \
-    FROST_KNOB(X,"MID",60),FROST_KNOB(X,"TREBLE",55),FROST_KNOB(X,"PRESENCE",50),FROST_KNOB(X,"MASTER",50),FROST_KNOB(X,"LEVEL",70)
+    FROST_KNOB(X,"MID",60),FROST_KNOB(X,"TREBLE",55),FROST_KNOB(X,"PRESENCE",50),FROST_KNOB(X,"MASTER",50),FROST_KNOB(X,"LEVEL",70), \
+    FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 /* effects/drives2: SD-1, MT-2, HM-2 and FZ-2 styles. MT-2 EQ is +/-15 dB in
  * 0.5 dB steps with a sweepable MID FREQ; HM-2 LOW/HIGH and FZ-2 BASS/TREBLE
  * are knobs with 50 flat. */
 static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_BAND15(X,label) X(label,"DB",-150,150,5,0,10,0u,0)
-#define FROST_LIB_SD1(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
-#define FROST_LIB_MT2(X) FROST_KNOB(X,"DIST",60),FROST_BAND15(X,"LOW"),FROST_BAND15(X,"MIDDLE"),     X("MID FREQ","HZ",200,5000,20,1000,1,0u,0),FROST_BAND15(X,"HIGH"),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
-#define FROST_LIB_HM2(X) FROST_KNOB(X,"DIST",60),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
+#define FROST_LIB_SD1(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_MT2(X) FROST_KNOB(X,"DIST",60),FROST_BAND15(X,"LOW"),FROST_BAND15(X,"MIDDLE"),     X("MID FREQ","HZ",200,5000,20,1000,1,0u,0),FROST_BAND15(X,"HIGH"),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_HM2(X) FROST_KNOB(X,"DIST",60),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 /* effects/bass: SUB is the octave below, DRY the guitar itself; LEVEL 50 = unity. */
 #define FROST_LIB_BASS(X) FROST_KNOB(X,"SUB",100),FROST_KNOB(X,"DRY",0),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_SHIMMER(X) FROST_KNOB(X,"DECAY",60),FROST_KNOB(X,"SHIMMER",50),FROST_KNOB(X,"MIX",35),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"SIZE",80),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_shimmer_quality),FROST_SWITCH(X,"CLOUD",1,0,frost_labels_onoff)
@@ -129,7 +141,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
  * each line its own F.BACK; QUALITY after TAIL (0 STD 12,000 Hz, 1 HQ 24,000 Hz). */
 #define FROST_LIB_DUALECHO(X) X("TIME A","MS",20,FROST_MS_MAX(1000,915),5,375,1,0u,0),X("TIME B","MS",20,FROST_MS_MAX(1000,915),5,500,1,0u,0),FROST_KNOB(X,"FBACK A",35),FROST_KNOB(X,"FBACK B",35),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",35),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_shimmer_quality)
 /* effects/octavia: DRIVE into the clipper, OCTAVE plain fuzz .. rectified guitar, TONE low-pass 800 Hz .. 9 kHz, LEVEL 50 = unity. */
-#define FROST_LIB_OCTAVIA(X) FROST_KNOB(X,"DRIVE",60),FROST_KNOB(X,"OCTAVE",70),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X)
+#define FROST_LIB_OCTAVIA(X) FROST_KNOB(X,"DRIVE",60),FROST_KNOB(X,"OCTAVE",70),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"LEVEL",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 /* effects/slicer: RATE in beats a second (2.00 = 120 BPM; tap tempo sets it like the other modulation rates), WIDTH in STEREO only. */
 #define FROST_LIB_SLICER(X) FROST_SWITCH(X,"PATTERN",11,2,frost_labels_slicer),FROST_RATE(X,"RATE",50,500,200),FROST_KNOB(X,"DEPTH",100),FROST_KNOB(X,"SHAPE",25),FROST_KNOB(X,"WIDTH",0)
 /* effects/opto: PEAK reduction, GAIN make-up in dB, MIX parallel, WARMTH output stage colour. */
@@ -141,7 +153,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 /* effects/basswah: SENS how far the filter opens, FREQ at rest in Hz, RES the peak, DECAY the envelope release in ms, BLEND dry / filter. */
 #define FROST_LIB_BASSWAH(X) FROST_KNOB(X,"SENS",50),X("FREQ","HZ",80,600,10,200,1,0u,0),FROST_KNOB(X,"RES",40),X("DECAY","MS",40,600,10,150,1,0u,0),FROST_KNOB(X,"BLEND",70)
 /* effects/timmy: GAIN into the clipper, BASS the 180 Hz shelf mix, TREBLE the output low-pass (1.2..14 kHz), LEVEL (50 = unity), MODE CLEAR/ASYM/RAY. */
-#define FROST_LIB_TIMMY(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"BASS",60),FROST_KNOB(X,"TREBLE",65),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_timmy),FROST_INSTR(X)
+#define FROST_LIB_TIMMY(X) FROST_KNOB(X,"GAIN",40),FROST_KNOB(X,"BASS",60),FROST_KNOB(X,"TREBLE",65),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"MODE",2,0,frost_labels_timmy),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 /* effects/voice (DEESS): FREQ the detector band 4..10 kHz, THRESH (100 = most sensitive), DEPTH how far it cuts, MODE SPLIT/WIDE. */
 #define FROST_LIB_DEESS(X) FROST_KNOB(X,"FREQ",50),FROST_KNOB(X,"THRESH",50),FROST_KNOB(X,"DEPTH",50),FROST_SWITCH(X,"MODE",1,0,frost_labels_deess)
 /* effects/voice (EXCITER): TUNE where the band starts, DRIVE into the harmonics, MIX dry/harmonics, MODE AIR/CRISP. */
@@ -154,7 +166,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 /* effects/glitch: SIZE the looped ms, PITCH 0.5x..2x (50 = 1x), SLIP the loop wanders, MIX. */
 #define FROST_LIB_GLITCH(X) FROST_SWITCH(X,"HOLD",1,0,frost_labels_onoff),X("SIZE","MS",8,90,1,45,1,0u,0),FROST_KNOB(X,"PITCH",50),FROST_KNOB(X,"SLIP",0),FROST_KNOB(X,"MIX",100),FROST_SWITCH(X,"FOOT",2,2,frost_labels_freeze_foot)
 /* effects/fracture (Airwindows Fracture2): DRIVE into the folder, FRACTURE extra stages OFF..4, THRESH the fold point, TONE the output low-pass, MIX dry/folded, LEVEL (50 = unity). */
-#define FROST_LIB_FRACTURE(X) FROST_KNOB(X,"DRIVE",40),FROST_SWITCH(X,"FRACTURE",4,0,frost_labels_fracture),FROST_KNOB(X,"THRESH",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50)
+#define FROST_LIB_FRACTURE(X) FROST_KNOB(X,"DRIVE",40),FROST_SWITCH(X,"FRACTURE",4,0,frost_labels_fracture),FROST_KNOB(X,"THRESH",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 /* effects/autopan (Airwindows AutoPan): RATE 0.05..10 Hz, DEPTH, PHASE (0 pan / 50 swirl / 100 tremolo), DRIFT how much each cycle's speed wanders. */
 #define FROST_LIB_AUTOPAN(X) FROST_RATE(X,"RATE",5,1000,50),FROST_KNOB(X,"DEPTH",100),FROST_KNOB(X,"PHASE",0),FROST_KNOB(X,"DRIFT",100)
 /* effects/pitchdly (Airwindows PitchDelay): TIME 35..743 ms, REGEN (past unity stays bounded), FREQ and RESO of the loop's band-pass, PITCH (50 none, ~86 octave up, ~24 octave down, under ~14 backwards), MIX (50 full dry and full wet). */
@@ -167,7 +179,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_GATELOPE(X) FROST_KNOB(X,"THRESH",15),FROST_KNOB(X,"TREBLE",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"ATTACK",0),FROST_KNOB(X,"MIX",100)
 /* effects/powersag (Airwindows PowerSag2): RANGE window 3 ms (30) .. 0.37 s (100), SAG -100..100 (100 full sag, 0 dry, -100 only what the sag took away), LEVEL (50 = unity). */
 #define FROST_LIB_POWERSAG(X) FROST_KNOB(X,"RANGE",30),X("SAG","",-100,100,1,100,1,0u,0),FROST_KNOB(X,"LEVEL",50)
-#define FROST_LIB_BASSDRV(X) FROST_KNOB(X,"PRESENCE",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"MID",50),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"LEVEL",50)
+#define FROST_LIB_BASSDRV(X) FROST_KNOB(X,"PRESENCE",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"MID",50),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_PITCHDLY(X) FROST_KNOB(X,"TIME",60),FROST_KNOB(X,"REGEN",35),FROST_KNOB(X,"FREQ",50),FROST_KNOB(X,"RESO",0),FROST_KNOB(X,"PITCH",86),FROST_KNOB(X,"MIX",40)
 /* effects/ricochet, filtramp, havoc: HOLD fifth (their kernels read it there) and FOOT sixth. */
 #define FROST_LIB_RICOCHET(X) FROST_SWITCH(X,"PITCH",4,1,frost_labels_ricochet),X("RISE","MS",20,1500,5,35,1,0u,0),X("FALL","MS",20,1500,5,25,1,0u,0),FROST_KNOB(X,"MIX",100),FROST_SWITCH(X,"HOLD",1,0,frost_labels_onoff),FROST_SWITCH(X,"FOOT",2,2,frost_labels_freeze_foot)
@@ -233,11 +245,11 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_SPLIT(X) X("AMP A","",0,150,1,50,1,0u,0),X("AMP B","",0,150,1,50,1,0u,0),FROST_KNOB(X,"WIDTH",100)
 /* effects/doubler: TIGHT (10..16 .. 10..40 ms), DETUNE (1..8 cents of drift), MIX (constant power), WIDTH (STEREO). */
 #define FROST_LIB_DOUBLER(X) FROST_KNOB(X,"TIGHT",40),FROST_KNOB(X,"DETUNE",40),FROST_KNOB(X,"MIX",50),FROST_KNOB(X,"WIDTH",100)
-#define FROST_LIB_CLIPPER(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"TYPE",2,0,frost_labels_clipper),FROST_INSTR(X)
+#define FROST_LIB_CLIPPER(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"TYPE",2,0,frost_labels_clipper),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_CLEARCOAT(X) FROST_SWITCH(X,"SELECT",16,8,frost_labels_clearcoat),FROST_KNOB(X,"MIX",35),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_shimmer_quality)
-#define FROST_LIB_TAPESAT(X) FROST_KNOB(X,"DRIVE",40),FROST_KNOB(X,"BIAS",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50)
+#define FROST_LIB_TAPESAT(X) FROST_KNOB(X,"DRIVE",40),FROST_KNOB(X,"BIAS",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_WAH(X) FROST_KNOB(X,"PEDAL",50),FROST_KNOB(X,"Q",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"EXP",1,1,frost_labels_onoff),FROST_INSTR(X)
-#define FROST_LIB_FZ2(X) FROST_KNOB(X,"GAIN",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"LEVEL",50),     FROST_SWITCH(X,"MODE",2,1,frost_labels_fz2),FROST_INSTR(X)
+#define FROST_LIB_FZ2(X) FROST_KNOB(X,"GAIN",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"LEVEL",50),     FROST_SWITCH(X,"MODE",2,1,frost_labels_fz2),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_SWELL(X) X("ATTACK","MS",50,3000,10,600,1,0u,0),FROST_KNOB(X,"SENS",50),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_DROP(X) FROST_SWITCH(X,"DROP",5,0,frost_labels_drop),FROST_KNOB(X,"MIX",100)
 #define FROST_LIB_NAM(X) X("MODEL","",0,55,1,0,1,FROST_PARAM_STEPPED,0),X("GAIN","DB",-120,120,5,0,10,0u,0),FROST_KNOB(X,"LEVEL",50),\
@@ -260,16 +272,19 @@ static const char *const frost_labels_acoustic[]={"STANDARD","JUMBO","PIEZO","EN
 #define FROST_LIB_HLPF(X) X("HP FREQ","HZ",20,18000,10,80,1,0u,0),X("HP Q","",50,200,1,71,100,0u,0),X("LP FREQ","HZ",20,18000,100,18000,1,0u,0),X("LP Q","",50,200,1,71,100,0u,0),FROST_SWITCH(X,"HP SLOPE",1,0,frost_labels_slope),FROST_SWITCH(X,"LP SLOPE",1,0,frost_labels_slope)
 #define FROST_LIB_LOWPASS(X) X("FREQ","HZ",20,18000,100,8000,1,0u,0),X("Q","",50,200,1,71,100,0u,0),FROST_SWITCH(X,"SLOPE",1,0,frost_labels_slope)
 #define FROST_LIB_AUTOWAH(X) FROST_KNOB(X,"SENS",50),FROST_KNOB(X,"MANUAL",25),X("DECAY","MS",10,1000,10,250,1,0u,0),FROST_SWITCH(X,"MODE",4,0,frost_labels_aw3),FROST_SWITCH(X,"VOWEL 1",4,0,frost_labels_vowels),FROST_SWITCH(X,"VOWEL 2",4,3,frost_labels_vowels),FROST_RATE(X,"RATE",25,500,100),FROST_KNOB(X,"MIX",100),FROST_INSTR(X)
-#define FROST_LIB_TREBLE_BOOST(X) FROST_KNOB(X,"BOOST",60),FROST_KNOB(X,"RANGE",80),FROST_KNOB(X,"LEVEL",50)
+#define FROST_LIB_TREBLE_BOOST(X) FROST_KNOB(X,"BOOST",60),FROST_KNOB(X,"RANGE",80),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"AA",2,0,frost_labels_aa4)
 #define FROST_LIB_FOXX(X) FROST_RATE(X,"SPEED",5,800,40),FROST_KNOB(X,"DEPTH",65),FROST_KNOB(X,"REGEN",20),FROST_SWITCH(X,"STAGES",1,1,frost_labels_foxx),FROST_KNOB(X,"MANUAL",50),FROST_SWITCH(X,"MODE",1,0,frost_labels_phase_mode),FROST_KNOB(X,"MIX",100),FROST_INSTR(X)
 #define FROST_LIB_TAPE(X) X("TIME","MS",20,800,5,350,1,0u,0),FROST_KNOB(X,"REPEAT",40),FROST_KNOB(X,"MIX",30),FROST_KNOB(X,"WOW",35),FROST_KNOB(X,"AGE",40),FROST_KNOB(X,"DRIVE",30),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_tape_quality)
-#define FROST_LIB_VINTAGE_FUZZ(X) FROST_KNOB(X,"FUZZ",65),FROST_KNOB(X,"VOL",50),FROST_KNOB(X,"BIAS",50),FROST_INSTR(X)
+#define FROST_LIB_VINTAGE_FUZZ(X) FROST_KNOB(X,"FUZZ",65),FROST_KNOB(X,"VOL",50),FROST_KNOB(X,"BIAS",50),FROST_INSTR(X),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_ACOUSTIC(X) FROST_KNOB(X,"BODY",50),FROST_KNOB(X,"TOP",60),FROST_SWITCH(X,"MODE",3,0,frost_labels_acoustic),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50)
 #define FROST_AMP_CONTROLS(X,detail,gain,master,level) FROST_KNOB(X,"GAIN",gain),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"MID",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,detail,50),FROST_KNOB(X,"MASTER",master),FROST_KNOB(X,"LEVEL",level)
-#define FROST_LIB_DELUXE(X) FROST_AMP_CONTROLS(X,"BRIGHT",40,60,57)
-#define FROST_LIB_TWIN(X) FROST_AMP_CONTROLS(X,"BRIGHT",35,50,50)
-#define FROST_LIB_AC30(X) FROST_AMP_CONTROLS(X,"CUT",45,60,57)
-#define FROST_LIB_JC120(X) FROST_AMP_CONTROLS(X,"BRIGHT",35,50,50)
+/* AA (2026-12-29): the clean amp heads (US-DLX, US-DBL, CHIME, JAZZ) carry the allpass_2x_AA mode
+ * (appended last, initial STOCK = the old sound); the lead heads (UK-800, CALI, BROWN, over 30 % of the
+ * budget) keep the plain controls. */
+#define FROST_LIB_DELUXE(X) FROST_AMP_CONTROLS(X,"BRIGHT",40,60,57),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_TWIN(X) FROST_AMP_CONTROLS(X,"BRIGHT",35,50,50),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_AC30(X) FROST_AMP_CONTROLS(X,"CUT",45,60,57),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
+#define FROST_LIB_JC120(X) FROST_AMP_CONTROLS(X,"BRIGHT",35,50,50),FROST_SWITCH(X,"AA",1,0,frost_labels_aa)
 #define FROST_LIB_JCM800(X) FROST_AMP_CONTROLS(X,"PRESENCE",50,50,50)
 #define FROST_LIB_RECTIFIER(X) FROST_AMP_CONTROLS(X,"PRESENCE",50,50,50)
 #define FROST_LIB_5150(X) FROST_AMP_CONTROLS(X,"PRESENCE",50,50,50)

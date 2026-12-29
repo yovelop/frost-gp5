@@ -7,7 +7,8 @@
  * when a control changes, so no exp2/sin call runs per sample at rest.
  * Parameters use the library's human units (knobs 0..100, EQ in dB, Hz). */
 #define FROST_DRIVE2_STATE 28u
-typedef struct { float z[FROST_DRIVE2_STATE]; } FrostDrive2;
+struct FrostHorseOsFir;   /* the AA allpass lattice state (workspace-backed); defined in effects/common/horse_os_fir.h */
+typedef struct { float z[FROST_DRIVE2_STATE]; struct FrostHorseOsFir *osfir; } FrostDrive2;   /* osfir: the AA mode's lattice (2026-12-29), set by frost_instance_init_workspace (the modulation workspace); z[0..27] as before, the reset loop leaves osfir in place */
 void frost_drive2_reset(FrostDrive2 *s);
 float frost_sd1_sample(FrostDrive2 *s,float x,const float *p);
 void frost_sd1_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */

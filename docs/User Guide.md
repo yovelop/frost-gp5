@@ -957,6 +957,27 @@ fingers and pick and **10K** for the top. Each band is ±15 dB (0 = flat) and
 three mids are narrower than the other bands, so they stay apart. It needs no
 delay or modulation memory.
 
+### AA dirt modes (2x_AA / 4x_AA)
+
+The overdrive and distortion models (SCREAM, BLUESY, BREAK, OBSESS, YELLOW,
+CLEARDRV, DRIVE, RANGER, TAPESAT, BASSDRV, ORANGE, MOUSE, PLUS, MEGA, SAW,
+FACE, BIG PI, BLAST, CRUSH, CLIPPER, OCTAVIA, FRACTURE) carry a last switch,
+**AA**. **STOCK** (the default, and what every older preset loads) is the
+pedal as it always was. **2x_AA** runs the clip section at double the rate
+(96 kHz) through a high-order all-pass lattice, with ADAA1 anti-derivative
+clipping, so the harmonics a hard clipper makes above the audible band fold
+back as aliasing far less; **4x_AA** (DRIVE, RANGER and CRUSH only) does the
+same at quadruple the rate. AA modes cost more DSP than STOCK, and the
+pedal refuses an AA setting that does not fit the chain's budget.
+
+The clean amp heads (US-DLX, US-DBL, CHIME, JAZZ) and SL-100 carry the same
+**AA** switch (STOCK / 2x_AA, 2x_AA last on every one of them): its clip
+section runs up the same 96 kHz all-pass lattice with ADAA1 clipping, so the
+clean heads' mild saturation and SL-100's stages fold back far less at high
+settings. The lead heads (UK-800, CALI, BROWN) already clip with ADAA at the
+48 kHz rate and carry no AA switch; BASSAMP and NAM are unchanged. Like the
+drives, an AA setting the chain's budget cannot fit is refused.
+
 ### Guitar pedals on bass (INSTR)
 
 Many guitar models have a last setting, **INSTR**, with two values. **GTR**

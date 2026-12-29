@@ -1,6 +1,7 @@
 #include "octavia.h"
 #include "../common/frost_dsp.h"
 #include "../common/frost_bass.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattice (hr_hiir_int / dec, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
@@ -9,21 +10,34 @@ static inline __attribute__((always_inline)) float oc_flush(float v){return (v<1
 #define OC_BIAS 0.2f                                   /* uneven halves: even harmonics in the plain fuzz too */
 
 void frost_octavia_reset(FrostOctavia *s){__builtin_memset(s,0,sizeof(*s));}   /* every field, the BASS split too */
-/* One 88.2 kHz step: rectify, remove the offset, mix with the plain guitar, clip. */
-static inline __attribute__((always_inline)) float oc_step(float u,float *rdc,float a_r,float dry,float wet)
+/* One 88.2 kHz step: rectify, remove the offset, mix with the plain guitar, clip.
+ * AA (p[5], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clip runs up the
+ * published s1 lattice at 96 kHz, ADAA1 hard clip on both substreams (even, then
+ * odd), back down. The lattice (s->aa_os) is shared sequentially across the two
+ * commutator clip steps of a sample: their arguments become consecutive samples
+ * of a 96 kHz stream. The ADAA1 holder is s->hz. rdc stays at the existing rate. */
+static inline __attribute__((always_inline)) float oc_step(float u,float *rdc,float a_r,float dry,float wet,unsigned aam,float *aaos,float *hz)
 {
-    float r=__builtin_fabsf(u);
+    float r=__builtin_fabsf(u),v;
     *rdc+=a_r*(r-*rdc);
-    return frost_hard_clip(dry*u+wet*(r-*rdc)+OC_BIAS)-OC_BIAS*(1.5f-0.5f*OC_BIAS*OC_BIAS);   /* 0 in, 0 out: no thump when it starts */
+    v=dry*u+wet*(r-*rdc)+OC_BIAS;   /* 0 in, 0 out: no thump when it starts */
+    if(aam){
+        float ye,yo;
+        hr_hiir_int(aaos,v,&ye,&yo);
+        ye=frost_hard_clip_aa(hz,ye);
+        yo=frost_hard_clip_aa(hz,yo);
+        v=hr_hiir_dec(aaos+6,ye,yo);
+    }else v=frost_hard_clip(v);
+    return v-OC_BIAS*(1.5f-0.5f*OC_BIAS*OC_BIAS);
 }
 /* One input sample: band-limit, two half-rate rectifier steps (1 2 1 decimation), tone, DC blocker. */
 static inline __attribute__((always_inline)) float oc_body(float xi,float a_hp,float a_lp,float a_r,float dry,float wet,float a_tone,float out,
-    float *hp,float *lp,float *x1,float *rdc,float *c1,float *tone,float *dcx,float *dcy)
+    float *hp,float *lp,float *x1,float *rdc,float *c1,float *tone,float *dcx,float *dcy,unsigned aam,float *aaos,float *hz)
 {
     float c,m;
     *hp+=a_hp*(xi-*hp);*lp+=a_lp*(xi-*hp-*lp);
-    m=oc_step(0.5f*(*x1+*lp),rdc,a_r,dry,wet);*x1=*lp;
-    c=*c1+m+m;*c1=oc_step(*lp,rdc,a_r,dry,wet);c+=*c1;      /* 1 2 1: half as much folding as the plain mean */
+    m=oc_step(0.5f*(*x1+*lp),rdc,a_r,dry,wet,aam,aaos,hz);*x1=*lp;
+    c=*c1+m+m;*c1=oc_step(*lp,rdc,a_r,dry,wet,aam,aaos,hz);c+=*c1;      /* 1 2 1: half as much folding as the plain mean */
     *tone+=a_tone*(c-*tone);
     *dcy=*tone-*dcx+0.997f**dcy;*dcx=*tone;                   /* DC blocker, 21 Hz */
     return out**dcy;
@@ -46,9 +60,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(octavia) void frost_octavia_block(void *state
          * 8 dB over it at DRIVE 100, whatever OCTAVE is. 0.25: the decimation filter's gain. */
         out=0.25f*frost_db_to_gain(-1.0f+p[0]*(0.0017f*p[0]-0.32f))*frost_level(p[3]);
     float hp=s->hp,lp=s->lp,x1=s->x1,rdc=s->rdc,c1=s->c1,tone=s->tone,dcx=s->dcx,dcy=s->dcy;
+    unsigned aam=(unsigned)(p[5]+0.5f);if(aam>1u)aam=1u;   /* AA (p[5]): read here, a change takes effect on the next block */
     (void)p_start;
     FROST_BASS_LOOP(frost_bass_on(p[4]),&s->bass.lp,&s->bass.sub,&s->bass.aux,x,y,n,OC_XOVER,20.0f,OC_LPF,frost_level(p[3]),OC_SIGN,OC_TRIM,
-        oc_body(h_,a_hp,a_lp,a_r,dry,wet,a_tone,out,&hp,&lp,&x1,&rdc,&c1,&tone,&dcx,&dcy));
+        oc_body(h_,a_hp,a_lp,a_r,dry,wet,a_tone,out,&hp,&lp,&x1,&rdc,&c1,&tone,&dcx,&dcy,aam,s->aa_os,s->hz));
     s->hp=oc_flush(hp);s->lp=oc_flush(lp);s->x1=oc_flush(x1);s->rdc=oc_flush(rdc);s->c1=c1;s->tone=oc_flush(tone);s->dcx=oc_flush(dcx);s->dcy=oc_flush(dcy);
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(octavia) float frost_octavia_sample(FrostOctavia *s,float x,const float *p)

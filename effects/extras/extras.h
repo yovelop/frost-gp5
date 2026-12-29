@@ -11,9 +11,9 @@ typedef struct {
     float sub;   /* INSTR BASS: the steady lows under the drum */
 } FrostRotary;
 typedef struct { float phase; } FrostRingMod;
-typedef struct { float held,acc; } FrostCrusher;
+typedef struct { float held,acc; float aa[24]; } FrostCrusher;   /* aa: the AA mode's allpass lattice (2x: aa[0..11], 4x: aa[0..23], 2026-12-29) */
 typedef struct { float phase,lo1,lo2,gl,gh; } FrostHarmTrem;
-typedef struct { float in_hp,mid_lp,out_hp,tone_lp,tone_hp,aa[4]; FrostBassSplit bass; } FrostMuff;
+typedef struct { float in_hp,mid_lp,out_hp,tone_lp,tone_hp,aa[4]; float aa_os[12]; FrostBassSplit bass; } FrostMuff;   /* aa_os: the AA mode's allpass lattice (2026-12-29) */
 typedef struct { float env,gain; } FrostSwell;
 void frost_rotary_reset(FrostRotary *s);
 float frost_rotary_sample(FrostRotary *s,float x,const float *p);

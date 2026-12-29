@@ -1,6 +1,7 @@
 #include "sl100.h"
 #include <string.h>
 #include "../common/filters.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's allpass lattice (hr_hiir_int / hr_hiir_dec, 2026-12-29) */
 #include "../common/amp_clip.h"
 #include "../../engine/hot_code.h"
 /* SL-100 (beta.14): original behavioral voicing inspired by the Soldano
@@ -72,8 +73,51 @@ FROST_HOT FROST_NOINLINE FROST_OVL_SECTION(sl100) FROST_AMP_CLIP_OPT void frost_
     unsigned stages=v->stages;
     float wb[64];
     (void)p_start;
+    unsigned aam=(unsigned)(p[8]+.5f);if(aam>1u)aam=1u;   /* AA (p[8]): 0 STOCK, 1 allpass_2x_AA */
     if(n>64u){frost_sl100_block(state,x,out,64u,p,p_start);frost_sl100_block(state,x+64,out+64,n-64u,p,p_start);return;}   /* two-pass run: 64 at a time */
     if(ch!=s->channel){s->channel=ch;s->zero=frost_soft_clip(v->bias);}
+    if(aam){
+        /* AA (2026-12-29): allpass_2x_AA -- the whole clip chain (input high-pass -> the cascaded biased stages ->
+         * tone network -> power clip -> presence/bass/reduction) runs up the published s1 lattice at 96 kHz, ADAA1 on
+         * both substreams (even, then odd), back down. The one-pole filters run at the OS rate (a96 = a48/(2-a48));
+         * the bright cap and the tight input high-pass stay at 48 kHz (input conditioning ahead of the lattice).
+         * The lattice is inline (aa_os[0..11]); the ADAA1 holders are aa_h[0..2] (the cascaded stages) and aa_h[3]
+         * (the power stage). The envelope follows the decimated output at the 48 kHz rate. */
+        float *zup=s->aa_os,*zdn=s->aa_os+6;
+        float in96=in/(2.0f-in),inter96=inter/(2.0f-inter),miller96=SL_MILLER/(2.0f-SL_MILLER);
+        float lowc96=lowc/(2.0f-lowc),highc96=highc/(2.0f-highc);
+        float pres96=SL_PRES/(2.0f-SL_PRES),bass96=SL_BASS/(2.0f-SL_BASS),aa96=aa/(2.0f-aa),cbias=frost_soft_clip(bias);
+        for(i=0;i<n;++i){
+            float xi=x[i],u,w,lu,lv,ru,rv,mu,mv;
+            if(bright){zb+=SL_BRIGHT*(xi-zb);xi+=brt*(xi-zb);}   /* 48 kHz: ahead of the lattice */
+            if(ch==2u){zt+=tight*(xi-zt);xi-=zt;}
+            hr_hiir_int(zup,xi,&u,&w);                       /* 48 -> 96 */
+            h0+=in96*(u-h0);u=(u-h0)*drive;h0+=in96*(w-h0);w=(w-h0)*drive;
+            for(j=0;j<stages;++j){
+                if(j){float h=s->hp[j];h+=inter96*(u-h);u=(u-h)*stage;h+=inter96*(w-h);w=(w-h)*stage;s->hp[j]=h;}
+                if(ch){float z=s->miller[j];z+=miller96*(u-z);u=z;z+=miller96*(w-z);w=z;s->miller[j]=z;}
+                u=frost_soft_clip_aa(s->aa_h+j,u+bias)-cbias;   /* the biased stage clip, ADAA1 */
+                w=frost_soft_clip_aa(s->aa_h+j,w+bias)-cbias;
+            }
+            zl+=lowc96*(u-zl);lu=zl;ru=u-lu;zm+=highc96*(ru-zm);mu=zm;   /* the tone network at the OS rate */
+            zl+=lowc96*(w-zl);lv=zl;rv=w-lv;zm+=highc96*(rv-zm);mv=zm;
+            out[i]=u*ht+lu*lt+mu*mt;
+            wb[i]=w*ht+lv*lt+mv*mt;
+        }
+        for(i=0;i<n;++i){
+            float u=out[i],w=wb[i],c,yu,yw,w48,den=1.0f+sag*env;
+            u=frost_soft_clip_aa(s->aa_h+3,base*u/den);u*=inv_power;   /* the power clip, ADAA1 */
+            w=frost_soft_clip_aa(s->aa_h+3,base*w/den);w*=inv_power;
+            zp+=pres96*(u-zp);u+=(u-zp)*pres;bs+=bass96*(u-bs);u+=depth*bs;a0+=aa96*(u-a0);a1+=aa96*(a0-a1);yu=a1;
+            zp+=pres96*(w-zp);w+=(w-zp)*pres;bs+=bass96*(w-bs);w+=depth*bs;a0+=aa96*(w-a0);a1+=aa96*(a0-a1);yw=a1;
+            w48=hr_hiir_dec(zdn,yu,yw);            /* 96 -> 48 (the allpass decimation replaces the y*=.5 averaging) */
+            c=frost_absf(w48);env+=(c-env)*(c>env?attack:release);
+            zd+=SL_DC*(w48-zd);out[i]=(w48-zd)*out_gain;
+        }
+        s->hp_in=h0;s->tight=zt;s->bright=zb;s->low=zl;s->mid=zm;s->pres=zp;s->bass=bs;
+        s->aa[0]=a0;s->aa[1]=a1;s->dc=zd;s->env=env;s->prev=x[n-1];   /* the stock path's last-input tracker (unused in the AA branch, but a switch back to STOCK must not read a stale value) */
+        return;
+    }
     /* Two passes (2026-12-24), as the amp heads: the input-only stages over the block (u in out[], w in wb[]), then the
      * power stage with the sag, whose clip also does the sag's divide (frost_amp_clip2_sag). At most 64 samples. */
     for(i=0;i<n;++i){

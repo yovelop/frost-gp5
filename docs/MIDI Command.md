@@ -555,35 +555,35 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
-| SCREAM | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 MODEL** (CLASSIC / BRIGHT); **4 INSTR** (GTR / BASS) |
-| BLUESY | **0 GAIN** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS) |
+| SCREAM | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 MODEL** (CLASSIC / BRIGHT); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| BLUESY | **0 GAIN** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS); **4 AA** (STOCK / 2x_AA) |
 | HORSE | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100); **3 INSTR** (GTR / BASS); **4 OS** (STOCK / x2f / pw4 / AA2 / AA4 / A22 / A3f / 2XF16 / 2XF96 / 1.5XF32 / 1.5XF64) |
-| BREAK | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 MODE** (OD / BOOST / DIST); **4 INSTR** (GTR / BASS) |
-| OBSESS | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 PEAK** (LP / HP); **4 INSTR** (GTR / BASS) |
-| YELLOW | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS) |
-| DRIVE | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOL** (0–100) |
-| RANGER | **0 BOOST** (0–100); **1 RANGE** (0–100); **2 LEVEL** (0–100) |
+| BREAK | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 MODE** (OD / BOOST / DIST); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| OBSESS | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 PEAK** (LP / HP); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| YELLOW | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS); **4 AA** (STOCK / 2x_AA) |
+| DRIVE | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOL** (0–100); **3 AA** (STOCK / 2x_AA / 4x_AA) |
+| RANGER | **0 BOOST** (0–100); **1 RANGE** (0–100); **2 LEVEL** (0–100); **3 AA** (STOCK / 2x_AA / 4x_AA) |
 | BOOST | **0 GAIN** (0–20 dB); **1 BRIGHT** (OFF / ON) |
-| TAPESAT | **0 DRIVE** (0–100); **1 BIAS** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 LEVEL** (0–100) |
-| CLEARDRV | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (CLEAR / ASYM / RAY); **5 INSTR** (GTR / BASS) |
-| BASSDRV | **0 PRESENCE** (0–100); **1 HIGH** (0–100); **2 MID** (0–100); **3 LOW** (0–100); **4 DRIVE** (0–100); **5 LEVEL** (0–100) |
+| TAPESAT | **0 DRIVE** (0–100); **1 BIAS** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 LEVEL** (0–100); **5 AA** (STOCK / 2x_AA) |
+| CLEARDRV | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (CLEAR / ASYM / RAY); **5 INSTR** (GTR / BASS); **6 AA** (STOCK / 2x_AA) |
+| BASSDRV | **0 PRESENCE** (0–100); **1 HIGH** (0–100); **2 MID** (0–100); **3 LOW** (0–100); **4 DRIVE** (0–100); **5 LEVEL** (0–100); **6 AA** (STOCK / 2x_AA) |
 
 ### Distortion
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
-| ORANGE | **0 DIST** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100) |
-| MOUSE | **0 DIST** (0–100); **1 FILTER** (0–100); **2 VOLUME** (0–100); **3 CLIP** (STD / TURBO / DIRTY); **4 INSTR** (GTR / BASS) |
-| PLUS | **0 DIST** (0–100); **1 OUTPUT** (0–100); **2 INSTR** (GTR / BASS) |
-| MEGA | **0 DIST** (0–100); **1 LOW** (-15–15 dB); **2 MIDDLE** (-15–15 dB); **3 MID FREQ** (200–5000 hz); **4 HIGH** (-15–15 dB); **5 LEVEL** (0–100); **6 INSTR** (GTR / BASS) |
-| SAW | **0 DIST** (0–100); **1 LOW** (0–100); **2 HIGH** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS) |
-| FACE | **0 FUZZ** (0–100); **1 VOL** (0–100); **2 BIAS** (0–100); **3 INSTR** (GTR / BASS) |
-| BIG PI | **0 SUSTAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 INSTR** (GTR / BASS) |
-| BLAST | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (BOOST / I / II); **5 INSTR** (GTR / BASS) |
-| CLIPPER | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 TYPE** (TANH / CLIP / HEAVY); **4 INSTR** (GTR / BASS) |
-| OCTAVIA | **0 DRIVE** (0–100); **1 OCTAVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS) |
-| CRUSH | **0 BITS** (2–16); **1 RATE** (1–44.1 khz); **2 MIX** (0–100) |
-| FRACTURE | **0 DRIVE** (0–100); **1 FRACTURE** (OFF / 1 / 2 / 3 / 4); **2 THRESH** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100) |
+| ORANGE | **0 DIST** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 AA** (STOCK / 2x_AA) |
+| MOUSE | **0 DIST** (0–100); **1 FILTER** (0–100); **2 VOLUME** (0–100); **3 CLIP** (STD / TURBO / DIRTY); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| PLUS | **0 DIST** (0–100); **1 OUTPUT** (0–100); **2 INSTR** (GTR / BASS); **3 AA** (STOCK / 2x_AA) |
+| MEGA | **0 DIST** (0–100); **1 LOW** (-15–15 dB); **2 MIDDLE** (-15–15 dB); **3 MID FREQ** (200–5000 hz); **4 HIGH** (-15–15 dB); **5 LEVEL** (0–100); **6 INSTR** (GTR / BASS); **7 AA** (STOCK / 2x_AA) |
+| SAW | **0 DIST** (0–100); **1 LOW** (0–100); **2 HIGH** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| FACE | **0 FUZZ** (0–100); **1 VOL** (0–100); **2 BIAS** (0–100); **3 INSTR** (GTR / BASS); **4 AA** (STOCK / 2x_AA) |
+| BIG PI | **0 SUSTAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 INSTR** (GTR / BASS); **4 AA** (STOCK / 2x_AA) |
+| BLAST | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (BOOST / I / II); **5 INSTR** (GTR / BASS); **6 AA** (STOCK / 2x_AA) |
+| CLIPPER | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 TYPE** (TANH / CLIP / HEAVY); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| OCTAVIA | **0 DRIVE** (0–100); **1 OCTAVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS); **5 AA** (STOCK / 2x_AA) |
+| CRUSH | **0 BITS** (2–16); **1 RATE** (1–44.1 khz); **2 MIX** (0–100); **3 AA** (STOCK / 2x_AA / 4x_AA) |
+| FRACTURE | **0 DRIVE** (0–100); **1 FRACTURE** (OFF / 1 / 2 / 3 / 4); **2 THRESH** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100); **6 AA** (STOCK / 2x_AA) |
 
 ### Delay
 
@@ -688,14 +688,14 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
-| US-DLX | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 BRIGHT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
-| US-DBL | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 BRIGHT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
-| CHIME | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 CUT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
-| JAZZ | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 BRIGHT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
+| US-DLX | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 BRIGHT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100); **7 AA** (STOCK / 2x_AA) |
+| US-DBL | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 BRIGHT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100); **7 AA** (STOCK / 2x_AA) |
+| CHIME | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 CUT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100); **7 AA** (STOCK / 2x_AA) |
+| JAZZ | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 BRIGHT** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100); **7 AA** (STOCK / 2x_AA) |
 | UK-800 | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 PRESENCE** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
 | CALI | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 PRESENCE** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
 | BROWN | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 PRESENCE** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
-| SL-100 | **0 MODE** (CLEAN / CLEAN BRT / CRUNCH / CRUNCH BRT / LEAD); **1 GAIN** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 PRESENCE** (0–100); **6 MASTER** (0–100); **7 LEVEL** (0–100) |
+| SL-100 | **0 MODE** (CLEAN / CLEAN BRT / CRUNCH / CRUNCH BRT / LEAD); **1 GAIN** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 PRESENCE** (0–100); **6 MASTER** (0–100); **7 LEVEL** (0–100); **8 AA** (STOCK / 2x_AA) |
 | BASSAMP | **0 DRIVE** (0–100); **1 BLEND** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 LEVEL** (0–100) |
 | NAM | **0 MODEL** (0–30); **1 GAIN** (-12–12 dB); **2 LEVEL** (0–100); **3 BASS** (-12–12 dB); **4 MIDDLE** (-12–12 dB); **5 TREBLE** (-12–12 dB); **6 CAB VOL** (0–100); **7 LOW CUT** (0–400 hz); **8 HIGH CUT** (1000–20000 hz) |
 

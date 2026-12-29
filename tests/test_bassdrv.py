@@ -19,7 +19,7 @@ COEF=[(1.9152966321,-0.2828214615,0.2613069963,-0.8628193852,0.5387164389),
 def sine(n,f,a=.3):return [a*math.sin(2*math.pi*f*i/FS) for i in range(n)]
 def bits(x):return [struct.pack('<f',v) for v in x]
 def params(**k):
-    p=[50.0]*6
+    p=[50.]*6+[0.]   # AA (p[6], 2026-12-29): STOCK by default
     for name,v in k.items():p[globals()[name.upper()]]=float(v)
     return p
 def clip(v):return math.copysign(math.sin(min(abs(v),math.pi/2)),v)
@@ -63,7 +63,7 @@ class BassdrvTests(unittest.TestCase):
         c.bd_block.argtypes=[F,F,ct.c_uint,F,ct.c_uint];c.bd_block.restype=None
     def run_(self,x,p,which='bd_sample',chunk=64):
         c=self.c;c.bd_reset();n=len(x)
-        xa=(ct.c_float*n)(*x);ya=(ct.c_float*n)();pa=(ct.c_float*6)(*p)
+        xa=(ct.c_float*n)(*x);ya=(ct.c_float*n)();pa=(ct.c_float*len(p))(*p)
         if which=='bd_sample':c.bd_sample(xa,ya,n,pa)
         else:c.bd_block(xa,ya,n,pa,chunk)
         return list(ya)

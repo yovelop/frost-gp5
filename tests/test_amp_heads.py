@@ -38,10 +38,13 @@ class AmpHeadTests(unittest.TestCase):
         self.assertEqual(d['picker'][7], list(HEADS)+[61,85,33])   # beta.14: SL-100 after the seven heads, then BASSAMP, then NAM
         self.assertEqual(d['effects']['33']['short'], 'NAM')
         for t in HEADS:
-            self.assertEqual((c.lib_parameter_count(t), c.lib_workspace(t), c.lib_category(t)), (7, 0, 7))
+            self.assertEqual((c.lib_parameter_count(t), c.lib_workspace(t), c.lib_category(t)),
+                             (8, 3, 7) if t < 49 else (7, 0, 7))   # 2026-12-29: +AA on the four clean heads, whose lattice lives in the modulation workspace
             self.assertEqual([p['name'] for p in d['effects'][str(t)]['params'][:4]],
                              ['GAIN', 'BASS', 'MID', 'TREBLE'])
+            self.assertEqual(d['effects'][str(t)]['params'][-1]['name'], 'AA' if t < 49 else 'LEVEL')
         self.assertEqual(d['effects']['47']['params'][4]['name'], 'CUT')
+        self.assertEqual(d['effects']['45']['params'][-1]['labels'], ['STOCK', '2x_AA'])
 
     def test_voices_are_different_after_loudness_normalization(self):
         x = [sum(.15*math.sin(2*math.pi*f*i/ne.FS)/k for k,f in enumerate((110,220,440,880,1760),1))
@@ -113,7 +116,7 @@ class AmpHeadTests(unittest.TestCase):
             self.assertEqual(c.lib_set(0,0,6,37),1);self.assertEqual(c.lib_capture(0),1)
             c.lib_init(1);self.assertEqual(c.lib_recall(1),1);process(1,64)
             self.assertEqual(c.lib_type(1,0),t);self.assertEqual(c.lib_target(1,0,6),37)
-        c.lib_init(0);types=(ct.c_uint*L.N)(*L.slots(45,46,47,48,49,51))
+        c.lib_init(0);types=(ct.c_uint*L.N)(*L.slots(45,46,49,50,51,61))   # two clean heads (the AA lattices are modulation-class workspaces: at most FROST_MOD_WORKSPACES per chain, as the other modulation effects), three leads and SL-100 (its lattice is inline)
         self.assertEqual(c.lib_configure(0,types,6),1)
         self.assertEqual(c.lib_set(0,0,0,0),1)
         self.assertEqual(c.lib_target(0,1,0),35)

@@ -56,16 +56,57 @@
 #define FROST_LOAD_LOOKUP FROST_LARGE_ONLY
 #endif
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
- * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3), DUALECHO QUALITY (7), GRAIN QUALITY (7), WHAMMY INTERVAL (0), HARMNY VOICE (2), HORSE OS (4). */
+ * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3), DUALECHO QUALITY (7), GRAIN QUALITY (7), WHAMMY INTERVAL (0), HARMNY VOICE (2), HORSE OS (4).
+ * AA (2026-12-29): the AA switch on every overdrive / distortion pedal (appended
+ * last on each effect's parameters) -- the same per-mode admission as HORSE OS. */
 FROST_LOAD_LOOKUP static inline unsigned frost_load_mode_param(unsigned type)
-{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE || type==FROST_DUALECHO || type==FROST_GRAIN?7u:type==FROST_WHAMMY?0u:type==FROST_HARMNY?2u:type==FROST_KLON?4u:FROST_LOAD_MODE_UNKNOWN; }
+{
+    if(type==FROST_RV6||type==FROST_REVERB)return 3u;
+    if(type==FROST_SHIMMER)return 6u;
+    if(type==FROST_REVERSE)return 4u;
+    if(type==FROST_VERBITY2)return 5u;
+    if(type==FROST_LOFI)return 6u;
+    if(type==FROST_CLEARCOAT)return 3u;
+    if(type==FROST_TAPE || type==FROST_DUALECHO || type==FROST_GRAIN)return 7u;
+    if(type==FROST_WHAMMY)return 0u;
+    if(type==FROST_HARMNY)return 2u;
+    if(type==FROST_KLON)return 4u;
+    if(type==FROST_TS)return 5u;            /* SCREAM */
+    if(type==FROST_BD2)return 4u;           /* BLUESY */
+    if(type==FROST_BLUESBREAKER)return 5u;  /* BREAK */
+    if(type==FROST_OCD)return 5u;           /* OBSESS */
+    if(type==FROST_SD1)return 4u;           /* YELLOW */
+    if(type==FROST_TIMMY)return 6u;         /* CLEARDRV */
+    if(type==FROST_OVERDRIVE)return 3u;     /* DRIVE */
+    if(type==FROST_TREBLE_BOOST)return 3u;  /* RANGER */
+    if(type==FROST_TAPESAT)return 5u;       /* TAPESAT */
+    if(type==FROST_BASSDRV)return 6u;       /* BASSDRV */
+    if(type==FROST_DS1)return 3u;           /* ORANGE */
+    if(type==FROST_RAT)return 5u;           /* MOUSE */
+    if(type==FROST_DISTPLUS)return 3u;      /* PLUS */
+    if(type==FROST_MT2)return 7u;           /* MEGA */
+    if(type==FROST_HM2)return 5u;           /* SAW */
+    if(type==FROST_VINTAGE_FUZZ)return 4u;  /* FACE */
+    if(type==FROST_MUFF)return 4u;          /* BIG PI */
+    if(type==FROST_FZ2)return 6u;           /* BLAST */
+    if(type==FROST_CRUSHER)return 3u;       /* CRUSH */
+    if(type==FROST_CLIPPER)return 5u;       /* CLIPPER */
+    if(type==FROST_OCTAVIA)return 5u;       /* OCTAVIA */
+    if(type==FROST_FRACTURE)return 6u;      /* FRACTURE */
+    if(type==FROST_DELUXE||type==FROST_TWIN||type==FROST_AC30||type==FROST_JC120)return 7u;   /* the clean amp heads: AA at p[7] */
+    if(type==FROST_SL100)return 8u;         /* SL-100: AA at p[8] */
+    return FROST_LOAD_MODE_UNKNOWN;
+}
 /* NAM's mode: 1 while BASS, MIDDLE, TREBLE, LOW CUT or HIGH CUT does something (effects/nam). p: its parameters. */
 #define FROST_LOAD_NAM_FIRST 3u
 FROST_LOAD_LOOKUP static inline unsigned frost_load_nam_mode(const float *p)
 {return p[3]!=0.0f || p[4]!=0.0f || p[5]!=0.0f || p[7]>=20.0f || p[8]<19999.0f;}
-/* How many values that parameter has. */
+/* How many values that parameter has. AA (2026-12-29): STOCK / 2x_AA on the
+ * drives; STOCK / 2x_AA / 4x_AA on DRIVE, RANGER and CRUSH (their DSP share is
+ * under 6.5 %, so they get the dearer 4x too). */
 static inline unsigned frost_load_modes(unsigned type)
-{ return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:type==FROST_KLON?11u:2u; }
+{ return type==FROST_RV6?4u:type==FROST_WHAMMY?7u:type==FROST_HARMNY?6u:type==FROST_KLON?11u:
+  type==FROST_OVERDRIVE||type==FROST_TREBLE_BOOST||type==FROST_CRUSHER?3u:2u; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
@@ -82,6 +123,16 @@ static uint32_t frost_load_lofi_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_clearcoat_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_dualecho_ram[2] FROST_RAM_TAIL;
 #endif
+/* The AA switch's estimated delta (load_costs.h), in hundreds; 0 = the table's default
+ * (STOCK, or a mode-unknown read). Pedal-measured per type (2026-12-29, load_costs.h):
+ * frost_load_aa_2x / frost_load_aa_4x hold 0 for the types without an AA mode. */
+FROST_LOAD_LOOKUP static inline uint32_t frost_load_aa_delta(unsigned type,unsigned mode)
+{
+    if(type>=FROST_EFFECTS)return 0;
+    if(mode==1u)return frost_load_aa_2x[type];
+    if(mode==2u)return frost_load_aa_4x[type];
+    return 0;
+}
 /* Cost, in hundreds of cycles, of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the table's default). In
  * the cold tail with frost_load_mode_param (FROST_LOAD_LOOKUP): outlining it in DSP .text shifted the boot layout. */
 FROST_LOAD_LOOKUP static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
@@ -90,6 +141,7 @@ FROST_LOAD_LOOKUP static inline uint32_t frost_load_mode_cost(unsigned type,unsi
     if(type==FROST_HARMNY && mode<6u)return frost_load_harmny_voice[mode];
     if(type==FROST_KLON && mode<11u)return frost_load_horse_os[mode];
     if(type==FROST_NAM && mode==1u)return FROST_LOAD_HUNDREDS(FROST_LOAD_NAM_SHAPED);
+    {uint32_t aa=frost_load_aa_delta(type,mode);if(aa!=0u)return FROST_LOAD_HUNDREDS(frost_load_cost[type])+aa;}   /* AA (2026-12-29): the table is in cycles; the delta in hundreds */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
     return type==FROST_RV6 && mode<4u?frost_load_rv6_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_ram[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_ram[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_ram[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_ram[mode]:type==FROST_CLEARCOAT && mode<2u?frost_load_clearcoat_ram[mode]:(type==FROST_DUALECHO || type==FROST_GRAIN) && mode<2u?frost_load_dualecho_ram[mode]:frost_load_cost_ram[type];
 #else

@@ -26,7 +26,9 @@ assert.deepEqual(human(38, [5000, 1, 1]), [37, 20, 71, 5000, 100, 0, 1]);
 assert.deepEqual(human(9, [10, 20, 30]), [9, 10, 20, 30]);
 // BREAK and MOUSE: the switch shows only on a pedal that has it, and comes back for the next one
 for (const t of [12, 15]) {
-  assert.equal(cat.effects[t].params.length, 5); assert.equal(fitSwitch(cat, t, 5), false);
+  assert.equal(cat.effects[t].params.length, 6); assert.equal(fitSwitch(cat, t, 6), false);   // AA trails INSTR (2026-12-29): the pedal has all of it
+  assert.equal(fitSwitch(cat, t, 5), true); assert.equal(fitSwitch(cat, t, 5), false);   // a pedal from before AA: without the trailing AA
+  assert.equal(cat.effects[t].params.length, 5);
   assert.equal(fitSwitch(cat, t, 3), true); assert.equal(fitSwitch(cat, t, 3), false); assert.equal(cat.effects[t].params.length, 3);
   assert.equal(fitSwitch(cat, t, 0), false); assert.equal(fitSwitch(cat, t, 2), false);
   assert.equal(fitSwitch(cat, t, 4), true); assert.equal(cat.effects[t].params.length, 4); assert.ok(cat.effects[t].params[3].labels);
@@ -34,5 +36,10 @@ for (const t of [12, 15]) {
 // INSTR (GTR / BASS): hidden on a pedal whose blocks answer without it, back for the next one
 assert.equal(fitSwitch(cat, 9, 4), true); assert.equal(cat.effects[9].params.length, 4); assert.equal(fitSwitch(cat, 9, 5), true);
 assert.equal(cat.effects[9].params.at(-1).name, 'INSTR'); assert.equal(fitSwitch(cat, 88, 5), true); assert.equal(cat.effects[88].params.length, 5);
+// The clean amp heads and SL-100: AA trails with no INSTR (2026-12-29), so a pedal from before AA answers one setting fewer
+assert.equal(cat.effects[45].params.length, 8); assert.equal(fitSwitch(cat, 45, 8), false);   // the pedal has all of it
+assert.equal(fitSwitch(cat, 45, 7), true); assert.equal(cat.effects[45].params.length, 7); assert.equal(cat.effects[45].params.at(-1).name, 'LEVEL');
+assert.equal(fitSwitch(cat, 61, 9), false); assert.equal(fitSwitch(cat, 61, 8), true); assert.equal(cat.effects[61].params.length, 8);
+assert.equal(fitSwitch(cat, 45, 6), false); assert.equal(fitSwitch(cat, 45, 0), false);
 wholeCatalog(cat); assert.deepEqual(cat, fresh); assert.equal(fitSwitch(cat, 9, 3), false); assert.equal(fitSwitch(cat, 1, 0), false);
 console.log('gain and filter variants ok');

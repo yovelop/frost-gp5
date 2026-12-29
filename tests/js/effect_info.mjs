@@ -73,7 +73,7 @@ const panel = body.children[0];
 assert.equal(panel.tag, 'dialog'); assert.ok(panel.open, 'the button opens the panel');
 const text = [];const walk = e => { if (e.text) text.push(e.text); (e.children || []).forEach(walk); };walk(panel);
 assert.ok(text.includes(catalog.effects[9].name) && text.includes(INFO[9][0]) && text.includes(NOTE), 'name, description and note');
-assert.ok(text.includes(TIPS[9]) && text.includes(CONTROLS[9].MODEL) && text.includes('LEVEL'), 'the tip, what MODEL does, and LEVEL by name');
+assert.ok(text.includes(TIPS[9]) && text.includes(CONTROLS[9].MODEL) && text.some(t => t.includes('LEVEL')), 'the tip, what MODEL does, and LEVEL by name');   /* AA joins the plain controls since 2026-12-29: the plain line is "LEVEL, AA" */
 const dts = []; const findDt = e => { if (e.tag === 'dt') dts.push(e); (e.children || []).forEach(findDt); }; findDt(panel);
 assert.ok(dts.length && dts.every(d => 'data-i18n-skip' in d.attrs), 'control names are never translated');
 console.log(`Version ${version}: ${ids.length} effects described, ${ids.filter(id => INFO[id][1].length).length} with references, ${controlTexts.length} control and tip texts`);

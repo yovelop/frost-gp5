@@ -258,7 +258,10 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         # Release profile: these LARGE addresses are pinned (a shift of LARGE objects made route adds late on the pedal,
         # 2026-12-07). Most are static, which a linker-script ASSERT cannot see, so the build reads them from the ELF
         # (after keeping a copy in build/audit) and stops if one moved. frost_ovl_pool2 also has its linker ASSERT above.
-        pinned={'__lcode_end':0x10007ED0,'frost_ovl_pool':0x10008078,'frost_chain':0x10018274,
+        # 2026-12-29 (AA): the allpass dirt paths (the AA kernels of the 22 drives) grew .lcode by 0x138 bytes, moving
+        # __lcode_end, frost_ovl_pool and frost_chain; the objects after frost_ovl_pool kept their addresses (the pool
+        # absorbed the shift), and frost_ovl_pool2's linker ASSERT still holds.
+        pinned={'__lcode_end':0x10008008,'frost_ovl_pool':0x100081b0,'frost_chain':0x100183ac,
                 'frost_ovl_block':0x1001BDC4,'frost_load_cost_ram':0x1001C20C,'frost_ovl_plan_cache':0x1001C2FC,
                 'preset_transfer':0x1001C7E0,'frost_ovl_pool2':0x1001CBE0,'__large_end':0x1001E7F4}
         text=builder.read_text()

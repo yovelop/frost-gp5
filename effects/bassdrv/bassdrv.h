@@ -33,6 +33,7 @@ typedef struct {
     float pres[2][3][2],high[2][3][2];   /* two banks x three sections x two states */
     float mid[3][2],low[3][2];           /* full rate, one bank */
     unsigned count;                      /* samples so far: bit 0 picks the bank of PRESENCE and HIGH; every 64th clears tiny states */
+    struct FrostHorseOsFir *osfir;       /* the AA mode's lattice + clip state (2026-12-29): in_r[0..11] lattice, in_r[12] the ADAA1 clipper input; set by frost_instance_init_workspace (the modulation workspace) */
 } FrostBassdrv;
 void frost_bassdrv_reset(FrostBassdrv *s);
 float frost_bassdrv_sample(FrostBassdrv *s,float x,const float *p);

@@ -475,4 +475,47 @@ static inline __attribute__((always_inline)) float horse_allpass4x(float *z_up,f
   h2=hr_s2_dec(z_dn+4,f,h);            /* 192 -> 96 */
   return hr_s2_dec(z_dn+8,g,h2);       /* 96 -> 48 */
 }
+
+/* ---- Generic AA dirt modes (2026-12-29): allpass_2x_AA / allpass_4x_AA on every
+ * overdrive / distortion pedal (the AA switch appended to their parameters). The
+ * published lattices above with the pedal's OWN ADAA1 clipper on the oversampled
+ * substreams (even, then odd -- the clip order of the plain designs; the same
+ * holder serves both substreams, as the stock ADAA1 does). The clip is a
+ * float(*)(float*,float): frost_soft_clip_aa / frost_germanium_clip_aa /
+ * frost_hard_clip_aa (each carries its previous-input state); the pointer is a
+ * constant at every call site, so the inline below devirtualizes it. Sections
+ * with a filter between clips run the filter at the OS rate too -- a one-pole at
+ * the OS rate takes a96 = a48/(2-a48) (matched: w96 = w48/2), a constant expression
+ * the compiler folds -- around hr_hiir_int / hr_hiir_dec (or hr_s2_int / hr_s2_dec).
+ *
+ * State: frost_aa2x takes 12 floats (z[0..5] up s1, z[6..11] down s1);
+ * frost_aa4x takes 24 (z[0..11] up: stage 1 then the two 96->192 stages,
+ * z[12..23] down). Kernels keep them where their own reset clears them: free
+ * z[] slots (the drives), struct fields, or the modulation workspace
+ * (FrostHorseOsFir, via an osfir pointer -- drives2 / bassdrv). */
+#define FROST_AA_STOCK 0u   /* the pedal's original 48k path (the default: old presets keep their sound) */
+#define FROST_AA_2X 1u      /* allpass_2x_AA: 48 -> 96 -> 48, the published s1 lattice, ADAA1 clippers */
+#define FROST_AA_4X 2u      /* allpass_4x_AA: 48 -> 192 -> 48, the published s2 cascade, ADAA1 clippers */
+
+static inline __attribute__((always_inline)) float frost_aa2x(float *z,float d,
+                                                              float (*clip)(float *,float),float *zs)
+{
+  float ye,yo;
+  hr_hiir_int(z,d,&ye,&yo);            /* 48 -> 96 */
+  ye=clip(zs,ye);yo=clip(zs,yo);       /* ADAA1 on both substreams, even then odd */
+  return hr_hiir_dec(z+6,ye,yo);       /* 96 -> 48 */
+}
+
+static inline __attribute__((always_inline)) float frost_aa4x(float *z,float d,
+                                                              float (*clip)(float *,float),float *zs)
+{
+  float a,b,c2,e,f,g,h,h2;
+  hr_s2_int(z,d,&a,&b);                /* 48 -> 96 */
+  hr_s2_int(z+4,a,&c2,&e);             /* 96 -> 192 (stream a) */
+  hr_s2_int(z+8,b,&f,&h);              /* 96 -> 192 (stream b) */
+  c2=clip(zs,c2);e=clip(zs,e);f=clip(zs,f);h=clip(zs,h);   /* order c2, e, f, h (as horse_allpass4x) */
+  g=hr_s2_dec(z+12,c2,e);              /* 192 -> 96 */
+  h2=hr_s2_dec(z+16,f,h);              /* 192 -> 96 */
+  return hr_s2_dec(z+20,g,h2);         /* 96 -> 48 */
+}
 #endif

@@ -74,14 +74,15 @@ class BassModeTests(unittest.TestCase):
     def test_instr_is_the_trailing_parameter_and_defaults_to_gtr(self):
         """INSTR voices the models for bass and defaults to GTR. It is the last parameter everywhere
         except HORSE (11), where the OS switch was appended after it (2026-12-26) so that old presets
-        keep INSTR at p[3]."""
+        keep INSTR at p[3], and the AA models (2026-12-29), where the AA switch was appended after it."""
         c=self.c;cat=json.loads((ROOT/'web/effects-48k.json').read_text())['effects']
         for t in INSTR_TYPES:
             n=c.lib_parameter_count(t);self.assertLessEqual(n,10,t)
             idx=[p for p in range(n) if c.lib_parameter_name(t,p)==b'INSTR']
             self.assertEqual(len(idx),1,t)
             i=idx[0]
-            self.assertEqual(i==n-1,t!=11,t)   # HORSE: OS after INSTR; everywhere else INSTR last
+            if c.lib_parameter_name(t,n-1)==b'AA':self.assertEqual(i,n-2,t)   # AA appended after INSTR (2026-12-29)
+            else:self.assertEqual(i==n-1,t!=11,t)   # HORSE: OS after INSTR; everywhere else INSTR last
             self.assertEqual([c.lib_bound(t,i,k) for k in range(3)],[0.,1.,0.],t)
             q=cat[str(t)]['params'][i];self.assertEqual((q['name'],q['labels'],q['initial'],q['step']),('INSTR',['GTR','BASS'],0,1),t)
 
@@ -133,7 +134,10 @@ class BassModeTests(unittest.TestCase):
         its one-second mean by about 1e-3 in GTR as in BASS without any offset, so its bound is 5e-3."""
         n=FS*3//2;x=composite(n,.25)
         for t in INSTR_TYPES:
-            c=self.c;hot=[c.lib_bound(t,j,1) if j<c.lib_parameter_count(t)-1 and c.lib_bound(t,j,0)==0 and c.lib_bound(t,j,1)<=100 else self.params(t,1.)[j] for j in range(c.lib_parameter_count(t))];hot[-1]=1.
+            c=self.c;hot=[c.lib_bound(t,j,1) if j<c.lib_parameter_count(t)-1 and c.lib_bound(t,j,0)==0 and c.lib_bound(t,j,1)<=100 else self.params(t,1.)[j] for j in range(c.lib_parameter_count(t))]
+            last=c.lib_parameter_count(t)-1
+            if c.lib_parameter_name(t,last)==b'AA':hot[[q for q in range(c.lib_parameter_count(t)) if c.lib_parameter_name(t,q)==b'INSTR'][0]]=1.   # AA (2026-12-29) trails INSTR: heat INSTR, leave AA at STOCK
+            else:hot[last]=1.
             for p in (self.params(t,1.),hot):
                 y=list(self.render(t,x,p))
                 self.assertTrue(all(map(math.isfinite,y)),t);self.assertLess(abs(sum(y[FS//2:FS//2+FS])/FS),5e-3 if t in MOD else 1e-3,(t,p))

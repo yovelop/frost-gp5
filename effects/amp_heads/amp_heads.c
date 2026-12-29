@@ -1,6 +1,7 @@
 #include "amp_heads.h"
 #include <string.h>
 #include "../common/filters.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's allpass lattice (hr_hiir_int / hr_hiir_dec, 2026-12-29) */
 #include "../../engine/hot_code.h"
 
 /* Original behavioral parameters, not extracted weights or component values.
@@ -26,7 +27,8 @@ FROST_XCODE FROST_COLD void frost_amphead_reset(FrostAmpHead *s,unsigned voice)
     };
     const float *c;
     if(voice>6u)voice=0;
-    memset(s,0,sizeof(*s));c=cfg[voice];
+    {struct FrostHorseOsFir *of=s->osfir;memset(s,0,sizeof(*s));s->osfir=of;}   /* the AA workspace pointer survives the reset (2026-12-29): frost_instance_reset_history must not null it (the kernel dereferences it in the AA branch) */
+    c=cfg[voice];
     s->input_hp=frost_onepole(c[0]*.5f);s->inter_hp=frost_onepole(c[1]*.5f);
     s->drive=c[2];s->stage_drive=c[3];s->power_drive=c[4];s->bias=c[5];
     s->sag=c[6];s->mid_voice=c[7];s->low_hz=frost_onepole(c[8]*.5f);
@@ -166,7 +168,46 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
     float zt=s->tight,h0=s->hp[0],h1=s->hp[1],h2=s->hp[2],m0=s->miller[0],m1=s->miller[1],m2=s->miller[2];
     float zl=s->low,zm=s->mid,zp=s->presence,zb=s->bass,a0=s->aa[0],a1=s->aa[1],zd=s->dc,env=s->envelope,prev=s->previous;
     float vb[64];unsigned i;
+    unsigned aam=lead?0u:(unsigned)(p[7]+0.5f);if(aam>1u)aam=1u;   /* AA (p[7], clean voices only; the lead heads carry no AA parameter, so aam stays 0 there) */
     if(lead){float a=0.0f,b2=0.0f,l=0.0f;frost_head_adaa2(&a,&b2,&l,bias,0.0f);cb=a;}   /* the mean at t = bias */
+    if(aam){
+        /* AA (2026-12-29): allpass_2x_AA -- the whole clip section (input high-pass -> biased preamp clip -> tone
+         * network -> power clip -> presence/bass/reduction) runs up the published s1 lattice at 96 kHz, ADAA1 on both
+         * substreams (even, then odd), back down. The one-pole filters run at the OS rate too: a96 = a48/(2-a48)
+         * (matched, a constant expression the compiler folds). The lattice state is the modulation workspace
+         * (osfir->in_r[0..11]); the ADAA1 holders are osfir->in_r[12] (preamp) and [13] (power). The envelope
+         * follows the decimated output at the 48 kHz rate (one update per input sample, as the stock). */
+        float *zup=s->osfir->in_r,*zdn=s->osfir->in_r+6,*hpre=s->osfir->in_r+12,*hpow=s->osfir->in_r+13;
+        float ihp96=ihp/(2.0f-ihp),lo96=lo_hz/(2.0f-lo_hz),hi96=hi_hz/(2.0f-hi_hz);
+        float pc96=pc/(2.0f-pc),bc96=bc/(2.0f-bc),aa96=aa/(2.0f-aa),cbias=frost_soft_clip(bias);
+        for(i=0;i<n;++i){
+            float in=x[i],u,v,lu,lv,ru,rv,mu,mv;
+            hr_hiir_int(zup,in,&u,&v);                       /* 48 -> 96: u/v are the two substreams */
+            h0+=ihp96*(u-h0);u-=h0;u*=drive;
+            h0+=ihp96*(v-h0);v-=h0;v*=drive;
+            u=frost_soft_clip_aa(hpre,u+bias)-cbias;         /* the biased preamp clip, ADAA1 (clip2b's curve) */
+            v=frost_soft_clip_aa(hpre,v+bias)-cbias;
+            zl+=lo96*(u-zl);lu=zl;ru=u-lu;zm+=hi96*(ru-zm);mu=zm;   /* the tone network at the OS rate */
+            zl+=lo96*(v-zl);lv=zl;rv=v-lv;zm+=hi96*(rv-zm);mv=zm;
+            out[i]=u*ht+lu*lt+mu*mt;
+            vb[i]=v*ht+lv*lt+mv*mt;
+        }
+        for(i=0;i<n;++i){
+            float u=out[i],v=vb[i],wu,wv,w48,c,den=1.0f+sag*env;
+            u=frost_soft_clip_aa(hpow,power*u/den);          /* the power clip, ADAA1 */
+            v=frost_soft_clip_aa(hpow,power*v/den);
+            zp+=pc96*(u-zp);u+=(u-zp)*presence;zb+=bc96*(u-zb);u+=bass_mix*zb;
+            a0+=aa96*(u-a0);a1+=aa96*(a0-a1);wu=a1;
+            zp+=pc96*(v-zp);v+=(v-zp)*presence;zb+=bc96*(v-zb);v+=bass_mix*zb;
+            a0+=aa96*(v-a0);a1+=aa96*(a0-a1);wv=a1;
+            w48=hr_hiir_dec(zdn,wu,wv)*inv_power;            /* 96 -> 48 */
+            c=frost_absf(w48);env+=(c-env)*(c>env?attack:release);
+            zd+=dcc*(w48-zd);out[i]=(w48-zd)*out_gain;
+        }
+        s->low=zl;s->mid=zm;s->presence=zp;s->bass=zb;s->aa[0]=a0;s->aa[1]=a1;s->dc=zd;s->envelope=env;s->hp[0]=h0;
+        s->previous=x[n-1];   /* the stock path's last-input tracker (unused in the AA branch, but a switch back to STOCK must not read a stale value) */
+        return;
+    }
     /* Two passes (2026-12-24): everything before the power stage depends only on the input, so it runs first over the
      * block (u in out[], v in vb[]), then the power stage, whose sag follows the output envelope. Each loop keeps its
      * own states in registers; same operations in the same order per filter. At most 64 samples (the block entries

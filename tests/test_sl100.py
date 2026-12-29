@@ -25,11 +25,12 @@ class Sl100Tests(unittest.TestCase):
     def test_registry_controls_and_picker(self):
         c=self.c
         self.assertEqual(c.lib_name(SL100),b'SL-100');self.assertEqual(c.lib_category(SL100),7);self.assertEqual(c.lib_workspace(SL100),0)
-        self.assertEqual(c.lib_parameter_count(SL100),8)
+        self.assertEqual(c.lib_parameter_count(SL100),9)   # +AA (2026-12-29); its lattice is inline in the state (FrostSl100.aa_os), so no workspace
         d=json.loads((ne.ROOT/'web/effects-48k.json').read_text());e=d['effects'][str(SL100)]
         self.assertEqual([(p['name'],p['initial']) for p in e['params']],
-                         [('MODE',4),('GAIN',55),('BASS',45),('MID',60),('TREBLE',55),('PRESENCE',50),('MASTER',50),('LEVEL',70)])
+                         [('MODE',4),('GAIN',55),('BASS',45),('MID',60),('TREBLE',55),('PRESENCE',50),('MASTER',50),('LEVEL',70),('AA',0)])
         self.assertEqual(e['params'][0]['labels'],['CLEAN','CLEAN BRT','CRUNCH','CRUNCH BRT','LEAD'])
+        self.assertEqual(e['params'][-1]['labels'],['STOCK','2x_AA'])
         amp=d['picker'][7];self.assertEqual(amp.count(SL100),1);self.assertEqual(amp.index(SL100),amp.index(BROWN)+1)
     def test_channel_loudness_matches_uk800_at_defaults(self):
         x=chord();ref=db(self.render(x,t=UK800))

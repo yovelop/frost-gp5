@@ -1,6 +1,7 @@
 #include "extras.h"
 #include <string.h>
 #include "../common/frost_dsp.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattices (hr_hiir / hr_s2, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* 32l effects. Parameters arrive in the library's human units (engine/library.h):
@@ -74,25 +75,65 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ringmod) float frost_ringmod_sample(FrostRing
 {float y;frost_ringmod_block(s,&x,&y,1u,p,0);return y;}
 
 /* CRUSH: bit crusher. BITS sets the amplitude resolution (2..16 bits over
- * the +-1 range), RATE the sample-and-hold rate in kHz, MIX the wet share. */
-void frost_crusher_reset(FrostCrusher *s){s->held=0.0f;s->acc=1.0f;}
+ * the +-1 range), RATE the sample-and-hold rate in kHz, MIX the wet share.
+ * AA (p[3], 2026-12-29): 0 STOCK, 1 allpass_2x_AA, 2 allpass_4x_AA -- CRUSH's
+ * DSP share is under 6.5 %, so it gets the dearer 4x too. The quantizer runs at
+ * the OS rate (the lattice's substreams), the S&H accumulator and hold shared
+ * across both substreams (even, then odd, as everywhere in the AA modes): at the
+ * OS rate the accumulator advances inc96 = inc/2 per substream sample, so the
+ * hold rate stays in kHz. The lattice state is s->aa (2x: aa[0..11], 4x:
+ * aa[0..23]). */
+void frost_crusher_reset(FrostCrusher *s){s->held=0.0f;s->acc=1.0f;__builtin_memset(s->aa,0,sizeof s->aa);}
+/* The S&H hold at the OS rate: the accumulator and hold are shared across the
+ * substreams (sequential, even then odd); returns the held value. */
+static inline __attribute__((always_inline)) float crush_hold(float x,float inc96,float q,float *acc,float *held)
+{
+    *acc+=inc96;
+    if(*acc>=1.0f){
+        float w=x>1.0f?1.0f:(x< -1.0f?-1.0f:x);w*=q;
+        int k=(int)(w<0.0f?w-0.5f:w+0.5f);
+        *held=(float)k/q;*acc-=(float)(int)*acc;
+    }
+    return *held;
+}
 /* 2026-12-24: a block entry (state in locals, the knob values once); the sample entry is a one-sample block. frost_exp2 is
  * pure, so taking q once a block gives the values each hold took. Same samples bit for bit. */
 FROST_HOT FROST_NOINLINE FROST_OVL(crusher) void frost_crusher_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostCrusher *s=(FrostCrusher *)state;unsigned i;
     const float inc=p[1]*(1000.0f/FROST_FS),q=frost_exp2(p[0]-1.0f),mix=p[2]*0.01f;   /* RATE in kHz */
+    const float inc96=inc*0.5f;   /* AA: the hold rate stays in kHz at the OS rate */
     float acc=s->acc,held=s->held;
+    unsigned aa=(unsigned)(p[3]+0.5f);if(aa>2u)aa=2u;   /* AA (p[3]): read here, a change takes effect on the next block */
     (void)p_start;
     for(i=0;i<n;++i){
-        const float xi=x[i];
-        acc+=inc;
-        if(acc>=1.0f){
-            float v=frost_clampf(xi,-1.0f,1.0f)*q;
-            int k=(int)(v<0.0f?v-0.5f:v+0.5f);
-            held=(float)k/q;acc-=(float)(int)acc;
+        const float xi=x[i];float v;
+        if(aa==1u){
+            float ye,yo;
+            hr_hiir_int(s->aa,xi,&ye,&yo);
+            ye=crush_hold(ye,inc96,q,&acc,&held);
+            yo=crush_hold(yo,inc96,q,&acc,&held);
+            v=hr_hiir_dec(s->aa+6,ye,yo);
+        }else if(aa==2u){
+            float a,b,c2,e,f,g,h,h2;
+            hr_s2_int(s->aa,xi,&a,&b);
+            hr_s2_int(s->aa+4,a,&c2,&e);             /* 96 -> 192 (stream a) */
+            hr_s2_int(s->aa+8,b,&f,&h);              /* 96 -> 192 (stream b) */
+            c2=crush_hold(c2,inc96,q,&acc,&held);e=crush_hold(e,inc96,q,&acc,&held);
+            f=crush_hold(f,inc96,q,&acc,&held);h=crush_hold(h,inc96,q,&acc,&held);
+            g=hr_s2_dec(s->aa+12,c2,e);              /* 192 -> 96 */
+            h2=hr_s2_dec(s->aa+16,f,h);              /* 192 -> 96 */
+            v=hr_s2_dec(s->aa+20,g,h2);              /* 96 -> 48 */
+        }else{
+            acc+=inc;
+            if(acc>=1.0f){
+                float w=frost_clampf(xi,-1.0f,1.0f)*q;
+                int k=(int)(w<0.0f?w-0.5f:w+0.5f);
+                held=(float)k/q;acc-=(float)(int)acc;
+            }
+            v=held;
         }
-        out[i]=xi+mix*(held-xi);
+        out[i]=xi+mix*(v-xi);
     }
     s->acc=acc;s->held=held;
 }
@@ -127,7 +168,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(harmtrem) float frost_harmtrem_sample(FrostHa
 /* BIG PI (internal id MUFF): two cascaded clipping stages (anti-aliased soft clip) and a passive
  * tone stack: TONE blends a ~450 Hz low-pass with a ~1.2 kHz high-pass, so the
  * middle of the knob scoops the mids. SUSTAIN sets the gain (about +17 to
- * +45 dB); VOLUME 50 is near unity at full sustain. */
+ * +45 dB); VOLUME 50 is near unity at full sustain.
+ * AA (p[4], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the WHOLE clip section
+ * (soft clip -> 5 kHz low-pass -> soft clip) runs up the published s1 lattice at
+ * 96 kHz, ADAA1 on both substreams (even, then odd), back down; the low-pass
+ * between the clips runs at the OS rate too (a96 = a48/(2-a48), folded at compile
+ * time). The input high-pass and the tone stack stay at 48 kHz. The lattice state
+ * is s->aa_os; the ADAA1 holders stay the stock clipper states aa[0] / aa[2], at
+ * the running rate. */
 void frost_muff_reset(FrostMuff *s){memset(s,0,sizeof(*s));}
 /* One call a block (2026-12-12): knob values once, states in locals. The per-sample entry is a
  * one-sample block (bit-identical). */
@@ -136,12 +184,24 @@ void frost_muff_reset(FrostMuff *s){memset(s,0,sizeof(*s));}
 #define MUFF_LPF 5000.0f
 #define MUFF_SIGN (-1.0f)
 #define MUFF_TRIM 1.0f
-static inline __attribute__((always_inline)) float muff_step(float x,float drive,float gl,float gh,float *in_hp,float *mid,float *out_hp,float *tl,float *th,float *a0,float *a2)
+static inline __attribute__((always_inline)) float muff_step(float x,float drive,float gl,float gh,float *in_hp,float *mid,float *out_hp,float *tl,float *th,float *a0,float *a2,unsigned aam,float *aaos)
 {
     float y=frost_hp(in_hp,x,0.00520871499f),lo,hi;        /* frost_onepole(40) */
-    y=frost_soft_clip_aa(a0,drive*y);
-    y=frost_lp(mid,y,0.395587232f);                      /* frost_onepole(5000) */
-    y=frost_soft_clip_aa(a2,6.0f*y);
+    if(aam){
+        float a5k=0.395587232f,a5k96=a5k/(2.0f-a5k),ye,yo;
+        hr_hiir_int(aaos,drive*y,&ye,&yo);
+        ye=frost_soft_clip_aa(a0,ye);
+        ye=frost_lp(mid,ye,a5k96);
+        ye=frost_soft_clip_aa(a2,6.0f*ye);
+        yo=frost_soft_clip_aa(a0,yo);
+        yo=frost_lp(mid,yo,a5k96);
+        yo=frost_soft_clip_aa(a2,6.0f*yo);
+        y=hr_hiir_dec(aaos+6,ye,yo);
+    }else{
+        y=frost_soft_clip_aa(a0,drive*y);
+        y=frost_lp(mid,y,0.395587232f);                      /* frost_onepole(5000) */
+        y=frost_soft_clip_aa(a2,6.0f*y);
+    }
     y=frost_hp(out_hp,y,0.0077927773f);                   /* frost_onepole(60) */
     lo=frost_lp(tl,y,0.0556280969f);                      /* frost_onepole(450) */
     hi=frost_hp(th,y,0.135755248f);                      /* frost_onepole(1200) */
@@ -152,10 +212,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(muff) void frost_muff_block(void *state,const
     FrostMuff *s=(FrostMuff *)state;
     const float g=p[0]*0.01f,t=p[1]*0.01f,drive=7.0f+170.0f*g*g,level=0.5f*frost_level(p[2]),gl=(1.0f-t)*1.6f*level,gh=t*1.3f*level;
     float in_hp=s->in_hp,mid=s->mid_lp,out_hp=s->out_hp,tl=s->tone_lp,th=s->tone_hp,a0=s->aa[0],a2=s->aa[2];
+    unsigned aam=(unsigned)(p[4]+0.5f);if(aam>1u)aam=1u;   /* AA (p[4]): read here, a change takes effect on the next block */
     (void)p_start;
     {
         float lg=frost_level(p[2]);
-        FROST_BASS_LOOP(frost_bass_on(p[3]),&s->bass.lp,&s->bass.sub,&s->bass.aux,x,out,n,MUFF_XOVER,20.0f,MUFF_LPF,lg,MUFF_SIGN,MUFF_TRIM,muff_step(h_,drive,gl,gh,&in_hp,&mid,&out_hp,&tl,&th,&a0,&a2));
+        FROST_BASS_LOOP(frost_bass_on(p[3]),&s->bass.lp,&s->bass.sub,&s->bass.aux,x,out,n,MUFF_XOVER,20.0f,MUFF_LPF,lg,MUFF_SIGN,MUFF_TRIM,muff_step(h_,drive,gl,gh,&in_hp,&mid,&out_hp,&tl,&th,&a0,&a2,aam,s->aa_os));
     }
     s->in_hp=in_hp;s->mid_lp=mid;s->out_hp=out_hp;s->tone_lp=tl;s->tone_hp=th;s->aa[0]=a0;s->aa[2]=a2;
 }

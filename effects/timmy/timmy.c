@@ -1,6 +1,7 @@
 #include "timmy.h"
 #include "../common/frost_dsp.h"
 #include "../common/frost_bass.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattice (frost_aa2x, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
@@ -12,15 +13,21 @@ void frost_timmy_reset(FrostTimmy *s){frost_drive_reset(s);}
 /* One block: the knob-derived values are computed once (five parameters do
  * not fit FrostKnobCache's four keys). The per-sample entry is a one-sample
  * block, so both paths use the same arithmetic. Hot state lives in locals
- * and is written back at the end; z[6..7] are the clipper's ADAA1 history. */
+ * and is written back at the end; z[6..7] are the clipper's ADAA1 history.
+ * AA (p[6], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the clipper's input runs up
+ * the published s1 lattice at 96 kHz, ADAA1 on both substreams (even, then odd),
+ * back down. The lattice state is the free z[12..23] pack (up z[12..17], down
+ * z[18..23]); the ADAA1 holder stays the stock clipper state z[6], at the
+ * running rate. */
 static inline __attribute__((always_inline)) float tm_step(float xi,float a_bass,float bass_mix,float a_pre,float clip,float g_in,float inv_clip,
-    float bias_in,float bias_out,float a_treb,float a20,float out,float *lp_b,float *pre,float *treb,float *hp,float *aa)
+    float bias_in,float bias_out,float a_treb,float a20,float out,float *lp_b,float *pre,float *treb,float *hp,float *aa,float *lattice,unsigned aa_mode)
 {
     float u,v;
     *lp_b+=a_bass*(xi-*lp_b);
     u=(xi-*lp_b)+bass_mix**lp_b;
     *pre+=a_pre*(u-*pre);u=*pre;
-    v=u+clip*(frost_soft_clip_aa(aa,u*g_in*inv_clip+bias_in)-bias_out);
+    if(aa_mode)v=u+clip*(frost_aa2x(lattice,u*g_in*inv_clip+bias_in,frost_soft_clip_aa,aa)-bias_out);
+    else v=u+clip*(frost_soft_clip_aa(aa,u*g_in*inv_clip+bias_in)-bias_out);
     *treb+=a_treb*(v-*treb);v=*treb;
     *hp+=a20*(v-*hp);v-=*hp;
     return tm_out(v*out);
@@ -33,6 +40,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(timmy) void frost_timmy_block(void *state,con
 {
     FrostDrive *s=(FrostDrive *)state;
     const unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;   /* 0 CLEAR, 1 ASYM, 2 RAY */
+    unsigned aa_mode=(unsigned)(p[6]+0.5f);if(aa_mode>1u)aa_mode=1u;   /* AA (p[6]): read here, a change takes effect on the next block */
     const float t=p[0]*0.01f,
         g_in=(1.5f+45.0f*t*t)*(mode==2u?1.25f:1.0f),
         bass_mix=(0.15f+0.85f*p[1]*0.01f)*(mode==2u?1.19f:1.0f),
@@ -48,7 +56,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(timmy) void frost_timmy_block(void *state,con
     float lp_b=s->z[0],pre=s->z[1],treb=s->z[2],hp=s->z[3],aa[2]={s->z[6],s->z[7]};
     (void)p_start;
     FROST_BASS_LOOP(frost_bass_on(p[5]),&s->z[4],&s->z[5],&s->z[8],x,y,n,TM_XOVER,20.0f,0.0f,frost_level(p[3]),TM_SIGN,TM_TRIM,
-        tm_step(h_,a_bass,bass_mix,a_pre,clip,g_in,inv_clip,bias_in,bias_out,a_treb,a20,out,&lp_b,&pre,&treb,&hp,aa));
+        tm_step(h_,a_bass,bass_mix,a_pre,clip,g_in,inv_clip,bias_in,bias_out,a_treb,a20,out,&lp_b,&pre,&treb,&hp,aa,s->z+12,aa_mode));
     s->z[0]=tm_flush(lp_b);s->z[1]=tm_flush(pre);s->z[2]=tm_flush(treb);s->z[3]=tm_flush(hp);
     s->z[6]=aa[0];s->z[7]=aa[1];
 }

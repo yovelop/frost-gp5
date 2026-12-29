@@ -1,11 +1,13 @@
 #include "tape_sat.h"
 #include "../common/frost_dsp.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattice (frost_aa2x, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
 void frost_tapesat_reset(FrostTapeSat *s)
 {
     s->pre=s->de=s->tone=s->lift=s->aa=s->bump1=s->bump2=s->dcx=s->dcy=0.0f;
+    __builtin_memset(s->aa_os,0,sizeof s->aa_os);
 }
 /* One block: the knob-derived values are computed once. The per-sample entry
  * is a one-sample block, so both paths use the same arithmetic. */
@@ -33,6 +35,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(void *state
         hb_a1=1.0f/(1.0f+hb_g*(hb_g+1.0f)),hb_a2=hb_g*hb_a1,hb_a3=hb_g*hb_a2;
     float pre=s->pre,de=s->de,tone=s->tone,lift=s->lift,aa=s->aa,
         c1=s->bump1,c2=s->bump2,dcx=s->dcx,dcy=s->dcy;
+    /* AA (p[5], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- the saturation clip runs
+     * up the published s1 lattice at 96 kHz, ADAA1 on both substreams (even, then
+     * odd), back down. The lattice state is s->aa_os; the ADAA1 holder stays the
+     * stock clipper state aa, at the running rate. Everything after the clip (the
+     * lift, de-emphasis, head bump, TONE, DC blocker) stays at 48 kHz. */
+    unsigned aa_mode=(unsigned)(p[5]+0.5f);if(aa_mode>1u)aa_mode=1u;
     (void)p_start;
     for(i=0;i<n;++i){
         float xin=x[i],u,sat,wet,d;
@@ -40,7 +48,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tapesat) void frost_tapesat_block(void *state
         u=record*(xin+pre_amt*(xin-pre))+bias_off;
         pre+=a_pre*(xin-pre);
         /* Tape saturation. ADAA1 keeps the strong drive from aliasing. */
-        sat=frost_soft_clip_aa(&aa,u);
+        if(aa_mode)sat=frost_aa2x(s->aa_os,u,frost_soft_clip_aa,&aa);
+        else sat=frost_soft_clip_aa(&aa,u);
         /* ADAA1 averages two samples (-3.7 dB at 12 kHz): give the top back. */
         lift=1.5f*sat-0.5f*lift;
         /* Playback de-emphasis: highs that saturated early stay compressed. */

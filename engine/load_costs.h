@@ -8,9 +8,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * IR and NAM (3 and 33: alone in an otherwise empty chain), SPLIT (84: nothing fed its second path here), 38 and 57
       * (never reach the DSP: old presets load them as HLPF and GAIN).
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
-      * leaves room for that. */
-     2900, 6300, 4900, 9100, 11700, 21900, 17200, 20200,
-     37700, 26100, 31100, 35700, /* 11 HORSE: every OS mode measured on the pedal 2026-12-28 (image f43c74a2): HORSE alone
+      * leaves room for that. Re-measured 2026-12-29 (image 02d5cbaf, default knobs, the STOCK phases of the AA run,
+      * tools/measure_aa_modes.py): DRIVE, BLUESY, OBSESS, ORANGE, RANGER, CHIME, SAW and BASSAMP measure above the
+      * table -- raised to measured + 2 %; the rest measure within it (FRACTURE 48 %, BASSDRV 73 % of the table). */
+     2900, 6300, 4900, 9100, 12000, 21900, 17200, 20200,
+     37700, 26100, 32400, 35700, /* 11 HORSE: every OS mode measured on the pedal 2026-12-28 (image f43c74a2): HORSE alone
       * at GAIN 70, TREBLE/OUTPUT 50, INSTR 0, against the empty-chain baseline (14,223 cycles/block), 30 s phases over
       * ~95 windows each, the cost the block mean over the same chain without it; repeatability across runs within 0.2 %.
       * The OS parameter sets the cost (frost_load_mode_param), so admission costs it per mode (frost_load_horse_os
@@ -22,16 +24,16 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * x2f/pw4 = KLONOS's folded FIR modes (centaur_fir8_pair, folded into HORSE 2026-12-28); AA2/AA4/A22/A3f = the AA
       * interpolators; 2X_16/2X_96 = 2x halfband polyphase FIR (odd N, pre-add-folded symmetric arm); 15X_32/15X_64 =
       * the 1.5x odd-N redesign (N=33/63, hr_dot_z3 zero-tap skip); ADAA1 clippers. The halfband modes (HB/HB4X/HB+AA),
-      * AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool. */ 28200, 39900, 39000, 31800,
+      * AA3 and A2t were removed 2026-12-28 to fit the module in the effect memory pool. */ 28200, 43100, 44400, 31800,
      34100, 15600, 17000, 26300, 33700, 11900, 25800, 19300,
      17100, 18300, 24800, 6800, 72700, 9500, 18500, 25300,
      7400, 13500, 39700, 26300, 21300, 12700, 7200, 20500,
-     7300, 23100, 23500, 32300, 26600, 30900, 32200, 30900,
+     8500, 23100, 23500, 32300, 26600, 30900, 32200, 32400,
      30900, 66500, 66600, 66600, 19200, 7500, 7200, 11600,
      33600, 5100, 6500, 14000, 19600, 53600, 26100, 39300,
-     36400, 37600, 14800, 9700, 33700, 23100, 45000, 18000,
+     38100, 37600, 14800, 9700, 33700, 23100, 45000, 18000,
      20800, 48300, 25500, 33800, 20100, 12100, 5000, 3200,
-     14300, 19800, 6000, 12100, 46200, 23100, 13200, 6700,
+     14300, 19800, 6000, 12100, 46200, 23900, 13200, 6700,
      23300, 6700, 20400, 9600, 16900, 14500, 38100, 14400,
      24700, 21700, 10300, 22600, 53300, 28000, 9700, 12600,
      7400, 15900, 39800, 17200, 16200, 13100, 12100, 43900,
@@ -84,5 +86,61 @@ static const uint16_t frost_load_harmny_voice[6] FROST_GAP_DATA_OR(FROST_XDATA)=
  * within the 8-tap's margins (35,500 / 39,600), as designed (the same op budget). The unchanged
  * modes measure 0-7 % below the f43c74a2 table (the measurement spread). The table is now
  * measured on 0.5.4 throughout; the dearest (1.5XF64, 125,100) still overloads a nine-slot
- * chain, STOCK fits one. */
-static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={356,361,401,607,632,632,415,802,698,1001,1251};
+ * chain, STOCK fits one.
+ * 2026-12-29 (0.5.6, image 02d5cbaf) re-measured the same way: ten of the eleven modes reproduce the
+ * table; OS 9 measures 99,442 (+1.3 % over the 0.5.4 value, inside the measurement spread) -- its
+ * admitted value raised to 1,015 (measured + 2 %), still covering. */
+static const uint16_t frost_load_horse_os[11] FROST_GAP_DATA_OR(FROST_XDATA)={356,361,401,607,632,632,415,802,698,1015,1251};
+/* AA (2026-12-29): the measured AA-mode deltas, in hundreds of cycles, by type -- frost_load_aa_delta
+ * adds them to frost_load_cost (0 = no AA mode). Pedal 2026-12-29 (flashed 0.5.6, image 02d5cbaf): each
+ * effect alone at its default knobs against the empty-chain baseline (14,175 cycles/block), 10 s phases
+ * over ~36 windows each (median gate 6), the cost the block mean over the same chain without it
+ * (tools/measure_aa_modes.py); the delta = the AA mode's cost over STOCK's. The delta is gain-independent
+ * (DRIVE at GAIN max and RANGER at BOOST max measure within 0.1 % of their defaults), so the default-knob
+ * deltas hold at any knob. Each measured + 2 %, rounded up to 100. 4x_AA runs on DRIVE, RANGER and CRUSH
+ * only (frost_load_modes); their frost_load_aa_4x entries are 0 elsewhere. Measured deltas (cycles over
+ * STOCK): DRIVE 2x 23,587 / 4x 50,875, SCREAM 24,546, BLUESY 32,237, BREAK 22,890, OBSESS 42,944,
+ * YELLOW 25,219, CLEARDRV 22,046, RANGER 2x 27,618 / 4x 51,704, TAPESAT 20,396, BASSDRV 34,597,
+ * ORANGE 46,661, MOUSE 29,658, PLUS 31,878, MEGA 34,429, SAW 33,165, FACE 36,398, BIG PI 33,164,
+ * BLAST 34,079, CRUSH 2x 10,162 / 4x 21,616, CLIPPER 22,606, OCTAVIA 49,828, FRACTURE 21,356,
+ * US-DLX 47,872, US-DBL 47,851, CHIME 47,822, JAZZ 47,871, SL-100 81,165. The clean amp heads and the
+ * SL-100 run their whole clip section up the lattice at 96 kHz (SL-100 the dearest); the flat estimates
+ * of 2026-12-29 (334 / 275 hundreds, from HORSE's allpass deltas) understated them and the 4x modes and
+ * overstated CRUSH. The tables read from dsp-data flash where the control path reads them (like the
+ * frost_params tables); the gap beside the quick-recall code has only 16 bytes left. */
+static const uint16_t frost_load_aa_2x[FROST_EFFECTS] FROST_XRODATA={
+      0, 0, 0, 0, 241, 0, 0, 0,
+      0, 251, 329, 0, 234, 439, 476, 303,
+     326, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+     282, 0, 0, 372, 0, 489, 489, 488,
+     489, 0, 0, 0, 0, 0, 104, 0,
+     339, 0, 0, 0, 0, 828, 258, 352,
+     339, 348, 0, 0, 0, 209, 0, 0,
+      0, 0, 0, 0, 231, 0, 0, 0,
+      0, 509, 0, 0, 0, 0, 0, 0,
+     225, 0, 0, 0, 0, 0, 218, 0,
+      0, 0, 0, 0, 353, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0
+};
+static const uint16_t frost_load_aa_4x[FROST_EFFECTS] FROST_XRODATA={
+      0, 0, 0, 0, 519, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+     528, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 221, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0
+};
+typedef char FrostLoadAa2xTable[(sizeof frost_load_aa_2x/sizeof frost_load_aa_2x[0]==FROST_EFFECTS)?1:-1];
+typedef char FrostLoadAa4xTable[(sizeof frost_load_aa_4x/sizeof frost_load_aa_4x[0]==FROST_EFFECTS)?1:-1];

@@ -124,6 +124,33 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_RV6 && p==3)return "MODE CHANGE RESTARTS TAIL";
     if(type==FROST_OCD && p==3)return "HP: MORE GAIN AND MIDS";
     if(type==FROST_TS && p==3)return "TS9: HOTTER BRIGHTER OUT";
+    /* AA (2026-12-29): the allpass dirt modes on the drives (the last parameter). */
+    if(type==FROST_TS && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_BD2 && p==4)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_BLUESBREAKER && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_OCD && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_DS1 && p==3)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_RAT && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_DISTPLUS && p==3)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_SD1 && p==4)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_MT2 && p==7)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_HM2 && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_FZ2 && p==6)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_TIMMY && p==6)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_TREBLE_BOOST && p==3)return "0 STOCK / 1 2x_AA / 2 4x_AA";
+    if(type==FROST_TAPESAT && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_BASSDRV && p==6)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_VINTAGE_FUZZ && p==4)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_MUFF && p==4)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_CRUSHER && p==3)return "0 STOCK / 1 2x_AA / 2 4x_AA";
+    if(type==FROST_CLIPPER && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_OCTAVIA && p==5)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_FRACTURE && p==6)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_DELUXE && p==7)return "0 STOCK / 1 2x_AA";   /* the clean amp heads */
+    if(type==FROST_TWIN && p==7)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_AC30 && p==7)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_JC120 && p==7)return "0 STOCK / 1 2x_AA";
+    if(type==FROST_SL100 && p==8)return "0 STOCK / 1 2x_AA";
     if(type==FROST_PHASE90 && p==1)return "BLOCK ADDS FEEDBACK";
     if(type==FROST_UNIVIBE && p==2)return "VIBRATO = WET ONLY";
     if(type==FROST_COMPPLUS && p==4)return "SINGLE / HUMBKR / BASS";
@@ -232,7 +259,7 @@ static inline const char *frost_control_hint(unsigned type,unsigned p)
     if(type==FROST_GATE)return "HIGHER = MORE GATING";
     if(type==FROST_EQ)return "50 = FLAT BAND LEVEL";
     if(type==FROST_IR || (type==FROST_OVERDRIVE && p==2))return "50 = UNITY VOLUME";
-    if(type==FROST_OVERDRIVE)return p==0?"HIGHER = MORE DRIVE":"HIGHER = BRIGHTER";
+    if(type==FROST_OVERDRIVE)return p==3?"0 STOCK / 1 2x_AA / 2 4x_AA":p==0?"HIGHER = MORE DRIVE":"HIGHER = BRIGHTER";
     if((type==FROST_DELAY || type==FROST_CHORUS || type==FROST_REVERB) && p==2)return "0 DRY / 100 WET";
     if(type==FROST_DELAY)return p==0?"DELAY TIME IN MS":"HIGHER = MORE REPEATS";
     if((type==FROST_CHORUS || type==FROST_FLANGER) && p==0)return "MODULATION SPEED IN HZ";

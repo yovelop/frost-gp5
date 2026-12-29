@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "../common/frost_dsp.h"
+#include "../common/horse_os_fir.h"   /* the AA mode's lattice (frost_aa2x, 2026-12-29) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
@@ -77,7 +78,7 @@ static FROST_NOINLINE FROST_OVL(bassdrv) void bd_high_run(float (*zs)[2],const f
  for(i=0;i<n;i+=2u)y[i]+=bd_clip(bd_high(z,bd_clip(x[i]*g)*g));
  for(j=0;j<3u;++j){zs[j][0]=z[j][0];zs[j][1]=z[j][1];}}
 static inline __attribute__((always_inline)) void bd_run(FrostBassdrv *s,const float *x,float *y,unsigned n,unsigned par,
-    float presence,float high,float mid,float low,float drive,float level)
+    float presence,float high,float mid,float low,float drive,float level,unsigned aa,struct FrostHorseOsFir *osf)
 {
     unsigned i,j;
     bd_pres_run(s->pres[par],x,y,n,presence);if(n>1u)bd_pres_run(s->pres[par^1u],x+1,y+1,n-1u,presence);
@@ -88,7 +89,19 @@ static inline __attribute__((always_inline)) void bd_run(FrostBassdrv *s,const f
     {float z[3][2];for(j=0;j<3u;++j){z[j][0]=s->low[j][0];z[j][1]=s->low[j][1];}
      for(i=0;i<n;++i)y[i]+=bd_low(z,bd_clip(x[i]*low)*low);
      for(j=0;j<3u;++j){s->low[j][0]=z[j][0];s->low[j][1]=z[j][1];}}
-    for(i=0;i<n;++i)y[i]=level*bd_clip_out(y[i]*drive);
+    /* AA (p[6], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- only the FINAL clip
+     * (bd_clip_out) runs up the published s1 lattice at 96 kHz, ADAA1 on both
+     * substreams (even, then odd), back down; the four parallel band clippers
+     * stay at 48 kHz. bd_clip is stateless; the AA mode runs its ADAA1 variant
+     * (frost_soft_clip_aa, the nearest frost shape), holder in_r[12]. The output
+     * rail clamp stays. The lattice state is the modulation workspace
+     * (s->osfir->in_r[0..11]), set by frost_instance_init_workspace. */
+    for(i=0;i<n;++i){
+        float v=y[i]*drive;
+        if(aa&&osf)v=frost_aa2x(osf->in_r,v,frost_soft_clip_aa,&osf->in_r[12]);
+        else v=bd_clip(v);
+        y[i]=level*(v>1.0f?1.0f:(v< -1.0f?-1.0f:v));
+    }
 }
 
 FROST_HOT FROST_NOINLINE FROST_OVL(bassdrv) void frost_bassdrv_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
@@ -97,10 +110,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(bassdrv) void frost_bassdrv_block(void *state
     const float A=frost_clampf(p[0]*0.01f,0.0f,1.0f),B=frost_clampf(p[1]*0.01f,0.0f,1.0f),C=frost_clampf(p[2]*0.01f,0.0f,1.0f),
         D=frost_clampf(p[3]*0.01f,0.0f,1.0f),E=frost_clampf(p[4]*0.01f,0.0f,1.0f);
     const float presence=A*A*A*A*A*8.0f,high=B*B*B*4.0f,mid=C*C,low=D*0.25f,drive=E*2.0f,level=frost_clampf(p[5]*0.02f,0.0f,2.0f);
+    unsigned aa=(unsigned)(p[6]+0.5f);if(aa>1u)aa=1u;   /* AA (p[6]): read here, a change takes effect on the next block */
     (void)p_start;
     while(i<n){
         unsigned len=64u-(cnt&63u);if(len>n-i)len=n-i;
-        bd_run(s,x+i,y+i,len,cnt&1u,presence,high,mid,low,drive,level);
+        bd_run(s,x+i,y+i,len,cnt&1u,presence,high,mid,low,drive,level,aa,s->osfir);
         cnt+=len;i+=len;
         if(!(cnt&63u))bd_flush_all(s);
     }
