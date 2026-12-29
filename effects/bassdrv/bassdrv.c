@@ -18,9 +18,6 @@ void frost_bassdrv_reset(FrostBassdrv *s){memset(s,0,sizeof(*s));}
 static inline __attribute__((always_inline)) float bd_clip(float x)
 {float t2;x=x>1.57079633f?1.57079633f:x;x=x< -1.57079633f?-1.57079633f:x;t2=x*x;
  return x*(0.999993529f+t2*(-0.166639825f+t2*(0.00829997840f+t2*-0.000182227177f)));}
-/* The last clip also bounds the output: held to +/-1 against float rounding. */
-static inline __attribute__((always_inline)) float bd_clip_out(float x)
-{float r=bd_clip(x);r=r>1.0f?1.0f:r;return r< -1.0f?-1.0f:r;}
 static inline __attribute__((always_inline)) float bd_flush(float v){return (v<1e-15f && v>-1e-15f)?0.0f:v;}
 /* Pole-free sections k (1 +/- 2 z^-1 + z^-2): two input states, nothing to decay. */
 static inline __attribute__((always_inline)) float bd_dc(float *z,float x)
@@ -90,7 +87,7 @@ static inline __attribute__((always_inline)) void bd_run(FrostBassdrv *s,const f
      for(i=0;i<n;++i)y[i]+=bd_low(z,bd_clip(x[i]*low)*low);
      for(j=0;j<3u;++j){s->low[j][0]=z[j][0];s->low[j][1]=z[j][1];}}
     /* AA (p[6], 2026-12-29): 0 STOCK, 1 allpass_2x_AA -- only the FINAL clip
-     * (bd_clip_out) runs up the published s1 lattice at 96 kHz, ADAA1 on both
+     * (bd_clip) runs up the published s1 lattice at 96 kHz, ADAA1 on both
      * substreams (even, then odd), back down; the four parallel band clippers
      * stay at 48 kHz. bd_clip is stateless; the AA mode runs its ADAA1 variant
      * (frost_soft_clip_aa, the nearest frost shape), holder in_r[12]. The output
