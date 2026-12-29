@@ -9,7 +9,10 @@
  * PEAK 0..100 (0 = no reduction), GAIN -6..+18 dB, MIX 0..100 (parallel
  * compression), WARMTH 0..100 (a soft, slightly uneven output stage; 0 = none).
  * INSTR GTR / BASS (the detector ignores the lows under 100 Hz and attacks in 20 ms).
- * The gain is computed every eighth sample and glides in between. No workspace. */
+ * The gain is computed every eighth sample and glides in between. No workspace.
+ * A hiss guard withdraws the GAIN boost on quiet passages (between notes), never
+ * below unity -- the boost scales with the note level (a smoothstep of the fast
+ * cell), so a quiet passage is not hiss-boosted (Tonex comp.h). */
 typedef struct {
     float fast,slow;       /* the cell's two parts */
     float g,gt;            /* gain now, and at the next update */

@@ -1,5 +1,5 @@
 {
-"note": "GTR (INSTR 0) renders of fx/bass-trio 7f921d5, tests/bass_mode_host.c, sha256 of float32 output; CHORUS (6) and WARM (22) from the tree before their INSTR (PR #72 head 99579cc); recorded again at 48 kHz on 2026-12-23, when the 44.1 kHz build was removed (it still matched the first record); types 9, 11, 12, 13, 16, 43, 56, 62, 65, 76, 88 recorded again on 2026-12-24 after the log-free ADAA slow paths (effects/common/frost_dsp.c), which change their output 106 to 145 dB under the signal",
+"note": "GTR (INSTR 0) renders of fx/bass-trio 7f921d5, tests/bass_mode_host.c, sha256 of float32 output; CHORUS (6) and WARM (22) from the tree before their INSTR (PR #72 head 99579cc); recorded again at 48 kHz on 2026-12-23, when the 44.1 kHz build was removed (it still matched the first record); types 9, 11, 12, 13, 16, 43, 56, 62, 65, 76, 88 recorded again on 2026-12-24 after the log-free ADAA slow paths (effects/common/frost_dsp.c), which change their output 106 to 145 dB under the signal; type 83 (OPTO) recorded again on 2026-12-29 after its hiss guard (effects/opto/opto.c), which withdraws the makeup boost on quiet passages",
 "types": {
 "9": [
 {
@@ -715,9 +715,9 @@
 100.0,
 20.0
 ],
-"c0": "07022eaf981cdc08fbdaf360",
-"c64": "07022eaf981cdc08fbdaf360",
-"c7": "07022eaf981cdc08fbdaf360"
+"c0": "bd99d937e1463dbd546b44ad",
+"c64": "bd99d937e1463dbd546b44ad",
+"c7": "bd99d937e1463dbd546b44ad"
 },
 {
 "params": [
@@ -726,9 +726,9 @@
 80.0,
 80.0
 ],
-"c0": "075685e0a5f3798ec3efc02f",
-"c64": "075685e0a5f3798ec3efc02f",
-"c7": "075685e0a5f3798ec3efc02f"
+"c0": "addac839fac77b1be2c69960",
+"c64": "addac839fac77b1be2c69960",
+"c7": "addac839fac77b1be2c69960"
 }
 ],
 "98": [

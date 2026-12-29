@@ -2,7 +2,7 @@
 Host evidence only; the DSP cost in engine/load_budget.h comes from the ARM emulator."""
 import math,unittest
 from new_effect_probe import FS,Probe,rms,sine,tone
-PEAK,GAIN,MIX,WARMTH=range(4)
+PEAK,GAIN,MIX,WARMTH,INSTR=range(5)
 CLEAN={GAIN:0.,WARMTH:0.}
 class OptoTests(Probe,unittest.TestCase):
     TYPE=83;NAME='opto'
@@ -35,4 +35,17 @@ class OptoTests(Probe,unittest.TestCase):
         self.assertEqual(max(map(abs,self.render([0.]*FS,{WARMTH:100.}))),0.)
         for v in self.render([3.*v for v in sine(82,FS//2,1.)],{PEAK:100.,GAIN:18.,WARMTH:100.}):self.assertLess(abs(v),8.)
     def test_block_entry_matches_the_sample_entry(self):self.check_parity({PEAK:80.,WARMTH:60.})
+    def test_hiss_guard_withdraws_the_boost_on_quiet_passages(self):
+        """The hiss guard withdraws the GAIN boost on quiet passages (between notes),
+        never below unity: a quiet note gets far less boost than a loud one, and a
+        loud note gets the full GAIN. (Tonex comp.h.)"""
+        xq=sine(220,FS+FS//2,.005);xl=sine(220,FS+FS//2,.4)
+        def boost(x,gain):
+            y=self.render(x,{PEAK:0.,GAIN:gain,MIX:100.,WARMTH:0.,INSTR:0.})[FS:]
+            return 20*math.log10(rms(y)/rms(x[FS:]))
+        bq,bl=boost(xq,12.),boost(xl,12.)
+        self.assertLess(bq,bl-6.)                 # the quiet passage is not hiss-boosted
+        self.assertAlmostEqual(bl,12.,places=1)   # a loud note gets the full GAIN
+        yq=self.render(xq,{PEAK:0.,GAIN:12.,MIX:100.,WARMTH:0.,INSTR:0.})[FS:]
+        self.assertGreaterEqual(rms(yq),rms(xq[FS:])-1e-6)   # never below unity
 if __name__=='__main__':unittest.main()

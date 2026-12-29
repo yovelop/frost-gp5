@@ -8,6 +8,8 @@ static inline __attribute__((always_inline)) float op_flush(float v){return (v<1
 #define OP_STEP 8u                    /* samples between gain updates (one division each) */
 #define OP_DRIVE 1.5f                 /* WARMTH: the output stage flattens at 1/OP_DRIVE */
 #define OP_BIAS 0.15f                 /* and is slightly uneven: second harmonic */
+#define HG_LO 0.0025f                 /* hiss guard: the makeup boost is fully withdrawn below this note level (-52 dBFS, near the noise floor) */
+#define HG_HI 0.010f                  /* ... and fully applied above it (-40 dBFS; a smoothstep between). Between notes the cell falls to the noise floor and the boost withdraws; a playing passage stays above. */
 
 void frost_opto_reset(FrostOpto *s){s->fast=s->slow=0.0f;s->g=s->gt=1.0f;s->cnt=0;s->dcx=s->dcy=s->sc=0.0f;}
 
@@ -33,7 +35,12 @@ FROST_HOT FROST_NOINLINE FROST_OVL(opto) void frost_opto_block(void *state,const
         ax=__builtin_fabsf(bass?frost_bass_split(&sc,v,gx):v);
         fast+=(ax>fast?a_att:a_fast)*(ax-fast);
         slow+=(ax>slow?a_att:a_slow)*(ax-slow);
-        w=v*makeup;
+        /* Hiss guard (Tonex comp.h): the makeup boost withdraws on quiet passages
+         * (between notes), never below unity -- a smoothstep of the note level. The
+         * fast cell (60 ms release) tracks the note envelope, so the boost withdraws
+         * in the gaps between notes; fast is already smooth, so it is glide-free. */
+        {float t=(fast-HG_LO)*(1.0f/(HG_HI-HG_LO));t=t<0.0f?0.0f:(t>1.0f?1.0f:t);
+         float h=t*t*(3.0f-2.0f*t);w=v*(1.0f+(makeup-1.0f)*h);}
         if(warm>0.0f){
             float d=cs*(frost_hard_clip(w*(OP_DRIVE*0.66666667f)+OP_BIAS)-c0)-w;
             dcy=d-dcx+0.998f*dcy;dcx=d;w+=warm*dcy;
